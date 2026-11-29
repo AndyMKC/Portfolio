@@ -150,18 +150,6 @@ variable "allowed_members" {
   default     = ["allUsers"]
 }
 
-variable "iap_support_email" {
-  description = "Email for IAP OAuth brand support contact"
-  type        = string
-  default     = "codingdolly@gmail.com"
-}
-
-variable "iap_audience" {
-  description = "OAuth client ID for IAP JWT validation. Created when IAP is enabled on Cloud Run. Get it with: gcloud iap oauth-clients list --project=PROJECT_ID --format='value(name)'"
-  type        = string
-  default     = "PLACEHOLDER_OAUTH_CLIENT_ID_AFTER_IAP_ENABLED"
-}
-
 # Note: Detailed Redis variables (cloud_provider, region, free_plan_size_mb,
 # database_name) are also defined in the redis/ module. This module passes them
 # through via the module call in main.tf.

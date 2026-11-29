@@ -116,11 +116,6 @@ resource "google_project_service" "artifactregistry" {
   service = "artifactregistry.googleapis.com"
 }
 
-resource "google_project_service" "iap" {
-  project = var.project_id
-  service = "iap.googleapis.com"
-}
-
 resource "google_project_service" "compute" {
   project = var.project_id
   service = "compute.googleapis.com"
@@ -389,15 +384,6 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         name  = "REDIS_SSL"
         value = "true"
       }
-      # IAP audience for JWT validation
-      # NOTE: This must be the OAuth client ID created when IAP is enabled on Cloud Run.
-      # After first apply (which enables IAP), run:
-      #   gcloud iap oauth-clients list --project=${var.project_id} --format="value(name)"
-      # Then update the 'iap_audience' variable and re-apply.
-      env {
-        name  = "IAP_AUDIENCE"
-        value = var.iap_audience
-      }
     }
     volumes {
       name = var.model_export_bucket_volume_name
@@ -459,45 +445,6 @@ resource "google_cloud_run_v2_service_iam_member" "allow_unauth" {
   name     = google_cloud_run_v2_service.storyspark_service.name
   role     = "roles/run.invoker"
   member   = var.allowed_members[0]
-}
-
-# Allow ANY Google account to access via IAP (OAuth flow)
-# This binds to the IAP Web backend service that Cloud Run creates when IAP is enabled
-resource "google_iap_web_iam_member" "iap_all_users" {
-  project = var.project_id
-  role    = "roles/iap.httpsResourceAccessor"
-  member  = "allUsers"
-
-  depends_on = [google_project_service.iap]
-}
-
-# Enable IAP on Cloud Run service and create OAuth brand
-# Cloud Run IAP is enabled via 'gcloud run services update --iap', not 'gcloud iap web enable'
-# The OAuth client ID (used as IAP_AUDIENCE) is created automatically when IAP is enabled.
-resource "null_resource" "iap_enable" {
-  provisioner "local-exec" {
-    command = <<EOT
-      set -e
-      # Enable IAP on the Cloud Run service
-      gcloud run services update ${google_cloud_run_v2_service.storyspark_service.name} --iap --region=${var.region} --project=${var.project_id}
-      # Create OAuth brand if not exists (required for IAP)
-      gcloud iap oauth-brands create --application_title="StorySpark" --support_email=${var.iap_support_email} --project=${var.project_id} 2>/dev/null || true
-    EOT
-    interpreter = ["bash", "-c"]
-  }
-
-  depends_on = [
-    google_cloud_run_v2_service.storyspark_service,
-    google_project_service.iap,
-    google_project_service.compute,
-    google_iap_web_iam_member.iap_all_users
-  ]
-
-  triggers = {
-    # Re-run if service name or project changes
-    service_name = google_cloud_run_v2_service.storyspark_service.name
-    project_id   = var.project_id
-  }
 }
 
 # Grant read access to the service account at the bucket level
