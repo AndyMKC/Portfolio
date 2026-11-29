@@ -3,7 +3,8 @@ import os
 import logging
 
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.logging_setup import setup_cloud_logging, trace_id_var, request_id_var
 from app.rate_limiter import get_rate_limiter, get_client_identifier
@@ -26,7 +27,7 @@ logger = logging.getLogger("app-log")
 RATE_LIMIT_CONFIG = {
     "limit": 100,
     "window_seconds": 3600,
-    "exempt_paths": {"/healthz"},  # paths fully exempt from rate limiting
+    "exempt_paths": {"/healthz", "/login", "/static"},  # paths fully exempt from rate limiting
 }
 
 # Docs paths that are always exempt (auto-generated)
@@ -59,11 +60,10 @@ RATE_LIMIT_DESCRIPTION = (
 
 AUTH_DESCRIPTION = (
     "\n\n**Authentication:** All API endpoints require a Google ID token. "
-    "To obtain one, run:\n"
-    "```\n"
-    "gcloud auth print-identity-token\n"
-    "```\n"
-    "Then paste the token into the Swagger UI 'Authorize' dialog (top right, "
+    "Options:\n"
+    "- **Web UI:** Visit `/login` to sign in with Google (Firebase UI), then copy the token\n"
+    "- **CLI:** Run `gcloud auth print-identity-token`\n"
+    "Paste the token into the Swagger UI 'Authorize' dialog (top right, "
     "click the lock icon). The token is valid for 1 hour."
 )
 
@@ -85,6 +85,14 @@ def create_app() -> FastAPI:
     )
     app.state.cloud_logging_client = setup_cloud_logging()
     app.state.rate_limiter = get_rate_limiter()
+
+    # Mount static files for login page
+    app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+    @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
+    async def login_page():
+        with open("app/static/login.html", "r") as f:
+            return HTMLResponse(content=f.read())
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
