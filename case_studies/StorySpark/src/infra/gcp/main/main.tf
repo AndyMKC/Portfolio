@@ -121,6 +121,33 @@ resource "google_project_service" "compute" {
   service = "compute.googleapis.com"
 }
 
+# Enable Firebase services
+resource "google_project_service" "firebase" {
+  project = var.project_id
+  service = "firebase.googleapis.com"
+}
+
+resource "google_project_service" "identitytoolkit" {
+  project = var.project_id
+  service = "identitytoolkit.googleapis.com"
+}
+
+# Initialize Firebase project
+resource "google_firebase_project" "storyspark" {
+  project = var.project_id
+  depends_on = [
+    google_project_service.firebase,
+    google_project_service.identitytoolkit,
+  ]
+}
+
+# Create Firebase Web App for client-side auth
+resource "google_firebase_web_app" "storyspark_web" {
+  project      = var.project_id
+  display_name = "StorySpark Web"
+  depends_on   = [google_firebase_project.storyspark]
+}
+
 # Artifact Registry Docker repository
 resource "google_artifact_registry_repository" "docker_repo" {
   project       = var.project_id
