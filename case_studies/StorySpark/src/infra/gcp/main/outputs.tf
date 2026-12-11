@@ -93,10 +93,3 @@ output "redis_database_status" {
   value       = module.redis.database_status
 }
 
-# Firebase config for client-side auth
-output "firebase_web_app_config" {
-  description = "Firebase Web App config for client-side authentication"
-  value       = google_firebase_web_app.storyspark_web.config
-  sensitive   = true
-}
-
