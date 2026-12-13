@@ -1,6 +1,7 @@
 # app/main.py
 import os
 import logging
+import sys
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -20,6 +21,8 @@ from app.books import (
 )
 
 logger = logging.getLogger("app-log")
+
+print("MAIN.PY: Module load started", flush=True)
 
 
 # ─── Shared Rate Limit Constants ──────────────────────────────────────
@@ -78,16 +81,26 @@ def is_rate_limited_path(path: str) -> bool:
 
 
 def create_app() -> FastAPI:
+    print("MAIN.PY: create_app() started", flush=True)
     app = FastAPI(
         title="StorySpark API",
         version="0.1",
         description=APP_DESCRIPTION,
     )
+    print("MAIN.PY: FastAPI app created", flush=True)
+
+    print("MAIN.PY: setup_cloud_logging() starting", flush=True)
     app.state.cloud_logging_client = setup_cloud_logging()
+    print("MAIN.PY: setup_cloud_logging() done", flush=True)
+
+    print("MAIN.PY: get_rate_limiter() starting", flush=True)
     app.state.rate_limiter = get_rate_limiter()
+    print("MAIN.PY: get_rate_limiter() done", flush=True)
 
     # Mount static files for login page
+    print("MAIN.PY: Mounting static files", flush=True)
     app.mount("/static", StaticFiles(directory="app/static"), name="static")
+    print("MAIN.PY: Static files mounted", flush=True)
 
     @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
     async def login_page():
@@ -205,10 +218,13 @@ def create_app() -> FastAPI:
 
     app.openapi = _custom_openapi
 
+    print("MAIN.PY: create_app() complete, returning app", flush=True)
     return app
 
 
+print("MAIN.PY: About to call create_app()", flush=True)
 app = create_app()
+print("MAIN.PY: create_app() returned, app created", flush=True)
 
 if __name__ == "__main__":
     import uvicorn
