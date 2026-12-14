@@ -404,6 +404,7 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         read_only = true
       }
     }
+  }
 
   # V2 Traffic definition
   traffic {
