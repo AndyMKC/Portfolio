@@ -388,7 +388,9 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
       env {
         name  = "REDIS_SSL"
         value = "true"
+      }
     }
+  }
 
   # V2 Traffic definition
   traffic {
