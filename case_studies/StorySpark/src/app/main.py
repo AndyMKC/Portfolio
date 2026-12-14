@@ -22,7 +22,8 @@ from app.books import (
 
 logger = logging.getLogger("app-log")
 
-print("MAIN.PY: Module load started", flush=True)
+sys.stderr.write("MAIN.PY: Module load started\n")
+sys.stderr.flush()
 
 
 # ─── Shared Rate Limit Constants ──────────────────────────────────────
@@ -81,26 +82,34 @@ def is_rate_limited_path(path: str) -> bool:
 
 
 def create_app() -> FastAPI:
-    print("MAIN.PY: create_app() started", flush=True)
+    sys.stderr.write("MAIN.PY: create_app() started\n")
+    sys.stderr.flush()
     app = FastAPI(
         title="StorySpark API",
         version="0.1",
         description=APP_DESCRIPTION,
     )
-    print("MAIN.PY: FastAPI app created", flush=True)
+    sys.stderr.write("MAIN.PY: FastAPI app created\n")
+    sys.stderr.flush()
 
-    print("MAIN.PY: setup_cloud_logging() starting", flush=True)
+    sys.stderr.write("MAIN.PY: setup_cloud_logging() starting\n")
+    sys.stderr.flush()
     app.state.cloud_logging_client = setup_cloud_logging()
-    print("MAIN.PY: setup_cloud_logging() done", flush=True)
+    sys.stderr.write("MAIN.PY: setup_cloud_logging() done\n")
+    sys.stderr.flush()
 
-    print("MAIN.PY: get_rate_limiter() starting", flush=True)
+    sys.stderr.write("MAIN.PY: get_rate_limiter() starting\n")
+    sys.stderr.flush()
     app.state.rate_limiter = get_rate_limiter()
-    print("MAIN.PY: get_rate_limiter() done", flush=True)
+    sys.stderr.write("MAIN.PY: get_rate_limiter() done\n")
+    sys.stderr.flush()
 
     # Mount static files for login page
-    print("MAIN.PY: Mounting static files", flush=True)
+    sys.stderr.write("MAIN.PY: Mounting static files\n")
+    sys.stderr.flush()
     app.mount("/static", StaticFiles(directory="app/static"), name="static")
-    print("MAIN.PY: Static files mounted", flush=True)
+    sys.stderr.write("MAIN.PY: Static files mounted\n")
+    sys.stderr.flush()
 
     @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
     async def login_page():
@@ -218,13 +227,16 @@ def create_app() -> FastAPI:
 
     app.openapi = _custom_openapi
 
-    print("MAIN.PY: create_app() complete, returning app", flush=True)
+    sys.stderr.write("MAIN.PY: create_app() complete, returning app\n")
+    sys.stderr.flush()
     return app
 
 
-print("MAIN.PY: About to call create_app()", flush=True)
+sys.stderr.write("MAIN.PY: About to call create_app()\n")
+sys.stderr.flush()
 app = create_app()
-print("MAIN.PY: create_app() returned, app created", flush=True)
+sys.stderr.write("MAIN.PY: create_app() returned, app created\n")
+sys.stderr.flush()
 
 if __name__ == "__main__":
     import uvicorn
