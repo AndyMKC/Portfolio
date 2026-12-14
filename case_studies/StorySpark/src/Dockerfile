@@ -97,7 +97,8 @@ CMD ["sh", "-c", "python -m debugpy --listen 0.0.0.0:5678 --wait-for-client -m u
 # Prod stage: minimal runtime command for Cloud Run
 # Use a distroless runtime for a much smaller production image.  We copy only the runtime artifacts from the runtime stage.
 #FROM gcr.io/distroless/python3-debian11:nonroot AS prod
-FROM gcr.io/distroless/python3-debian12:nonroot AS prod
+#FROM gcr.io/distroless/python3-debian12:nonroot AS prod
+FROM python:3.11-slim-bookworm AS prod
 
 ARG STORYSPARK_GCP_BQ_PROJECT_ID
 ARG STORYSPARK_GCP_BQ_DATASET_ID
