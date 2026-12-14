@@ -124,7 +124,6 @@ COPY --from=runtime /src/app /src/app
 WORKDIR /src
 # Ensure Python finds the packages copied to /usr/local
 ENV PYTHONPATH=/usr/local/lib/python3.11/site-packages
-USER nobody
 
 # https://storyspark-service-prod-453336860824.us-west1.run.app/docs
 # 453336860824 is the Google generated unique project number
