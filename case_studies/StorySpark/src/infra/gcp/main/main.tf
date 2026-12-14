@@ -351,8 +351,7 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
       }
 
       startup_probe {
-        http_get {
-          path = "/healthz"
+        tcp_socket {
           port = 8080
         }
         initial_delay_seconds = 30
