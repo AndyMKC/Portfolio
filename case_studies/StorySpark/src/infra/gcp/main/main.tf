@@ -350,6 +350,13 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         container_port = 8080
       }
 
+      startup_probe {
+        initial_delay_seconds = 30
+        timeout_seconds = 10
+        period_seconds = 5
+        failure_threshold = 12
+      }
+
       volume_mounts {
         name = var.model_export_bucket_volume_name
         # Refer to the docker file for the prod environment to see the WORKDIR
