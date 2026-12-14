@@ -350,12 +350,6 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         container_port = 8080
       }
 
-      volume_mounts {
-        name = var.model_export_bucket_volume_name
-        # Refer to the docker file for the prod environment to see the WORKDIR
-        mount_path = "/src/${var.model_export_bucket_volume_name}"
-      }
-
       # Existing Env Vars (Keep these as they point to your BigQuery setup)
       env {
         name  = "BQ_DATASET"
@@ -394,16 +388,7 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
       env {
         name  = "REDIS_SSL"
         value = "true"
-      }
     }
-    volumes {
-      name = var.model_export_bucket_volume_name
-      gcs {
-        bucket    = var.model_export_bucket
-        read_only = true
-      }
-    }
-  }
 
   # V2 Traffic definition
   traffic {
@@ -411,9 +396,8 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
     percent = 100
   }
 
-  # Ensure the service is created after the IAM binding and Redis database
+  # Ensure the service is created after Redis database
   depends_on = [
-    google_storage_bucket_iam_member.cloudrun_bucket_viewer,
     module.redis
   ]
 }
