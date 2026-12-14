@@ -342,7 +342,7 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
       resources {
         # Using the simplified V2 resource limits block
         limits = {
-          memory = "1Gi"
+          memory = "2Gi"
         }
       }
 
