@@ -27,7 +27,7 @@ logger = logging.getLogger("app-log")
 RATE_LIMIT_CONFIG = {
     "limit": 100,
     "window_seconds": 3600,
-    "exempt_paths": {"/healthz", "/login", "/static"},  # paths fully exempt from rate limiting
+    "exempt_paths": {"/healthz", "/login", "/dashboard", "/static"},  # paths fully exempt from rate limiting
 }
 
 # Docs paths that are always exempt (auto-generated)
@@ -62,9 +62,9 @@ AUTH_DESCRIPTION = (
     "\n\n**Authentication:** All API endpoints require a Google ID token. "
     "Options:\n"
     "- **Web UI:** Visit `/login` to sign in with Google (Firebase UI), then copy the token\n"
+    "- **Dashboard:** Visit `/dashboard` to test API endpoints manually (paste token there)\n"
     "- **CLI:** Run `gcloud auth print-identity-token`\n"
-    "Paste the token into the Swagger UI 'Authorize' dialog (top right, "
-    "click the lock icon). The token is valid for 1 hour."
+    "Paste the token into the Dashboard's token field. The token is valid for 1 hour."
 )
 
 APP_DESCRIPTION = BASE_DESCRIPTION + RATE_LIMIT_DESCRIPTION + AUTH_DESCRIPTION
@@ -92,6 +92,11 @@ def create_app() -> FastAPI:
     @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
     async def login_page():
         with open("app/static/login.html", "r") as f:
+            return HTMLResponse(content=f.read())
+
+    @app.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
+    async def dashboard_page():
+        with open("app/static/dashboard.html", "r") as f:
             return HTMLResponse(content=f.read())
 
     @app.middleware("http")
