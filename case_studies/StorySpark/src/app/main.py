@@ -1,7 +1,6 @@
 # app/main.py
 import os
 import logging
-import sys
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -21,9 +20,6 @@ from app.books import (
 )
 
 logger = logging.getLogger("app-log")
-
-sys.stderr.write("MAIN.PY: Module load started\n")
-sys.stderr.flush()
 
 
 # ─── Shared Rate Limit Constants ──────────────────────────────────────
@@ -82,34 +78,16 @@ def is_rate_limited_path(path: str) -> bool:
 
 
 def create_app() -> FastAPI:
-    sys.stderr.write("MAIN.PY: create_app() started\n")
-    sys.stderr.flush()
     app = FastAPI(
         title="StorySpark API",
         version="0.1",
         description=APP_DESCRIPTION,
     )
-    sys.stderr.write("MAIN.PY: FastAPI app created\n")
-    sys.stderr.flush()
-
-    sys.stderr.write("MAIN.PY: setup_cloud_logging() starting\n")
-    sys.stderr.flush()
     app.state.cloud_logging_client = setup_cloud_logging()
-    sys.stderr.write("MAIN.PY: setup_cloud_logging() done\n")
-    sys.stderr.flush()
-
-    sys.stderr.write("MAIN.PY: get_rate_limiter() starting\n")
-    sys.stderr.flush()
     app.state.rate_limiter = get_rate_limiter()
-    sys.stderr.write("MAIN.PY: get_rate_limiter() done\n")
-    sys.stderr.flush()
 
     # Mount static files for login page
-    sys.stderr.write("MAIN.PY: Mounting static files\n")
-    sys.stderr.flush()
     app.mount("/static", StaticFiles(directory="app/static"), name="static")
-    sys.stderr.write("MAIN.PY: Static files mounted\n")
-    sys.stderr.flush()
 
     @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
     async def login_page():
@@ -227,16 +205,10 @@ def create_app() -> FastAPI:
 
     app.openapi = _custom_openapi
 
-    sys.stderr.write("MAIN.PY: create_app() complete, returning app\n")
-    sys.stderr.flush()
     return app
 
 
-sys.stderr.write("MAIN.PY: About to call create_app()\n")
-sys.stderr.flush()
 app = create_app()
-sys.stderr.write("MAIN.PY: create_app() returned, app created\n")
-sys.stderr.flush()
 
 if __name__ == "__main__":
     import uvicorn

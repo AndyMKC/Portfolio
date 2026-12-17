@@ -29,25 +29,12 @@ Strategy
 
 import logging
 import os
-import sys
-import threading
 from contextvars import ContextVar
 
 from google.cloud import logging as cloud_logging
 
 trace_id_var: ContextVar[str] = ContextVar("trace_id", default="-")
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
-
-CLOUD_LOGGING_TIMEOUT = float(os.environ.get("CLOUD_LOGGING_TIMEOUT", "5"))
-
-
-def _init_cloud_logging(project, result, error):
-    try:
-        client = cloud_logging.Client(project=project)
-        client.setup_logging()
-        result["client"] = client
-    except Exception as exc:  # noqa: BLE001
-        error["exc"] = exc
 
 
 class _CorrelationFilter(logging.Filter):
@@ -65,43 +52,15 @@ def setup_cloud_logging() -> "cloud_logging.Client | None":
     not be initialised (e.g. when running locally without GCP
     credentials).
     """
-    sys.stderr.write("LOGGING: setup_cloud_logging() starting\n")
-    sys.stderr.flush()
-
-    project = os.environ.get("STORYSPARK_GCP_BQ_PROJECT_ID")
-    sys.stderr.write(f"LOGGING: project={project}\n")
-    sys.stderr.flush()
-
     client = None
     try:
-        result = {}
-        error = {}
-        thread = threading.Thread(
-            target=_init_cloud_logging, args=(project, result, error), daemon=True
+        client = cloud_logging.Client(
+            project=os.environ.get("STORYSPARK_GCP_BQ_PROJECT_ID")
         )
-        thread.start()
-        thread.join(timeout=CLOUD_LOGGING_TIMEOUT)
-
-        if thread.is_alive():
-            sys.stderr.write(
-                f"LOGGING: Cloud Logging setup timed out after {CLOUD_LOGGING_TIMEOUT}s, "
-                "continuing without it\n"
-            )
-            sys.stderr.flush()
-            return None
-
-        if "exc" in error:
-            sys.stderr.write(f"LOGGING: Cloud Logging setup failed: {error['exc']}\n")
-            sys.stderr.flush()
-            return None
-
-        client = result.get("client")
-        sys.stderr.write("LOGGING: Cloud Logging setup complete\n")
-        sys.stderr.flush()
-    except Exception:  # noqa: BLE001
-        sys.stderr.write("LOGGING: Cloud Logging client creation failed\n")
-        sys.stderr.flush()
-        client = None
+        client.setup_logging()  # attaches a CloudLoggingHandler to the root logger
+    except Exception:
+        # Cloud Logging unavailable — fall back to stdlib logging only.
+        pass
 
     # --- Console handler so local dev always has output -----------------
     root = logging.getLogger()
@@ -130,6 +89,4 @@ def setup_cloud_logging() -> "cloud_logging.Client | None":
         if handler is not console:
             handler.addFilter(_CorrelationFilter())
 
-    sys.stderr.write("LOGGING: setup_cloud_logging() complete\n")
-    sys.stderr.flush()
     return client
