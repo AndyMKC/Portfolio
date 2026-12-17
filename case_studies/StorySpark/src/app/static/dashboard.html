@@ -180,6 +180,7 @@
   function showSignedOutView() {
     localStorage.removeItem('storyspark_id_token');
     localStorage.removeItem('storyspark_user_email');
+    hasRedirected = true;
     window.location.href = '/login';
   }
 
@@ -211,7 +212,9 @@
   }
 
   // Firebase auth state — auto-fill token if already signed in via /login
+  let hasRedirected = false;
   auth.onAuthStateChanged(async (user) => {
+    if (hasRedirected) return;
     const storedToken = localStorage.getItem('storyspark_id_token');
     const storedEmail = localStorage.getItem('storyspark_user_email');
     if (user) {

@@ -148,9 +148,11 @@
         auth.onAuthStateChanged(async (user) => {
             if (user) {
                 const storedToken = localStorage.getItem('storyspark_id_token');
-                const storedEmail = localStorage.getItem('storyspark_user_email') || user.email;
                 const token = storedToken || await user.getIdToken();
-                showSignedIn(storedEmail, token);
+                // Always persist the Google ID token and email for cross-page use (e.g. /dashboard)
+                localStorage.setItem('storyspark_id_token', token);
+                localStorage.setItem('storyspark_user_email', user.email);
+                showSignedIn(user.email, token);
             } else {
                 showSignedOut();
             }
