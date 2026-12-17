@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StorySpark Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+  h2 { font-size: 1.25rem; margin: 1.5rem 0 0.75rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }
+  p { margin: 0.5rem 0; }
+  code { background: #f4f4f4; padding: 0.1rem 0.3rem; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 0.9em; }
+  pre { background: #f4f4f4; padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85em; margin: 0.5rem 0; }
+  .section { margin-bottom: 2rem; padding: 1rem; border: 1px solid #ddd; border-radius: 8px; background: #fff; }
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .badge { background: #eee; border: 1px solid #ccc; padding: 0.1rem 0.5rem; border-radius: 12px; font-size: 0.8em; }
+  label { display: block; margin: 0.5rem 0 0.2rem; font-size: 0.9em; font-weight: 600; }
+  input, select, textarea { width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; margin-bottom: 0.75rem; }
+  button { padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; border: none; border-radius: 4px; background: #0066cc; color: #fff; font-weight: 600; }
+  button:hover { background: #0052a3; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary { background: #666; }
+  .btn-secondary:hover { background: #555; }
+  .btn-danger { background: #c00; }
+  .btn-danger:hover { background: #a00; }
+  .btn-success { background: #0a0; }
+  .btn-success:hover { background: #080; }
+  .btn-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; }
+  .form-row > div { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { font-weight: 600; background: #fafafa; }
+  tr:hover { background: #fafafa; }
+  .empty { color: #666; font-style: italic; }
+  #status { margin-top: 1rem; padding: 0.75rem; border-radius: 4px; font-size: 0.9em; display: none; }
+  #status.error { background: #fdecea; color: #c00; border: 1px solid #f2c7c5; display: block; }
+  #status.success { background: #e6f4ea; color: #0a0; border: 1px solid #b9e2be; display: block; }
+  .token-box { background: #f4f4f4; padding: 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 0.85em; word-break: break-all; max-height: 120px; overflow-y: auto; }
+  .book-card { border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; margin-bottom: 0.75rem; background: #fff; }
+  .book-card h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+  .book-card p { margin: 0.25rem 0; font-size: 0.9em; color: #555; }
+  .book-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+  .small-btn { font-size: 0.85em; padding: 0.35rem 0.75rem; }
+  .badges { margin-bottom: 0.5rem; }
+  .badge.small { font-size: 0.75em; padding: 0.1rem 0.35rem; margin-right: 0.35rem; }
+  .book-actions .small-btn { font-size: 0.8em; padding: 0.3rem 0.6rem; }
+</style>
+</head>
+<body>
+
+<h1>StorySpark Dashboard</h1>
+<p>Manual API tester for book management endpoints. Requires a Google ID token (from <code>/login</code> or <code>gcloud auth print-identity-token</code>).</p>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Authentication</h2>
+    <span class="badge">Required for all API calls</span>
+  </div>
+  <label for="apiToken">Google ID Token</label>
+  <textarea id="apiToken" rows="3" placeholder="Paste your Google ID token here..."></textarea>
+  <div class="form-row">
+    <div>
+      <button id="testTokenBtn">Test Token</button>
+    </div>
+    <div>
+      <button id="clearTokenBtn" class="btn-secondary">Clear</button>
+    </div>
+    <div>
+      <small><a href="/login" target="_blank">Sign in via /login</a></small>
+    </div>
+  </div>
+  <div id="tokenStatus" class="empty"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>List Books</h2>
+    <span class="badge">GET /books</span>
+  </div>
+  <button id="listBooksBtn">Refresh Book List</button>
+  <div id="bookList"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Add Book</h2>
+    <span class="badge">POST /books</span>
+  </div>
+  <label for="addIsbns">ISBNs (comma-separated)</label>
+  <input type="text" id="addIsbns" placeholder="e.g. 978-0448487311, 978-142311411-6">
+  <button id="addBookBtn" class="btn-success">Add Book(s)</button>
+  <div id="addStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Remove Book</h2>
+    <span class="badge">DELETE /books/{isbn}</span>
+  </div>
+  <label for="removeIsbn">ISBN</label>
+  <input type="text" id="removeIsbn" placeholder="e.g. 978-0448487311">
+  <button id="removeBookBtn" class="btn-danger">Remove Book</button>
+  <div id="removeStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Mark Read</h2>
+    <span class="badge">PATCH /books/{isbn}/mark_read</span>
+  </div>
+  <label for="markIsbn">ISBN</label>
+  <input type="text" id="markIsbn" placeholder="e.g. 978-0448487311">
+  <button id="markReadBtn">Mark Read</button>
+  <div id="markStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Get Recommendation</h2>
+    <span class="badge">GET /books/recommendation</span>
+  </div>
+  <label for="recText">Search text</label>
+  <input type="text" id="recText" placeholder="e.g. canoe">
+  <label for="recLimit">Limit</label>
+  <input type="number" id="recLimit" value="10" min="1">
+  <button id="getRecBtn">Get Recommendation</button>
+  <div id="recList"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Reset Database</h2>
+    <span class="badge">POST /reset</span>
+  </div>
+  <p style="font-size: 0.9em; color: #666;">Clears all tables and seeds sample books for the authenticated user.</p>
+  <button id="resetBtn" class="btn-danger">Clear &amp; Seed Database</button>
+  <div id="resetStatus"></div>
+</div>
+
+<div id="status"></div>
+
+<script>
+  const API_BASE = window.location.origin;
+
+  function getToken() {
+    return document.getElementById('apiToken').value.trim();
+  }
+
+  function setStatus(id, message, type) {
+    const el = document.getElementById(id);
+    el.textContent = message;
+    el.className = type === 'error' ? 'status error' : 'status success';
+    el.style.display = 'block';
+  }
+
+  function showStatus(message, type) {
+    const el = document.getElementById('status');
+    el.textContent = message;
+    el.className = type === 'error' ? 'status error' : 'status success';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+  }
+
+  async function apiFetch(method, path, body = null) {
+    const token = getToken();
+    const headers = { 'Authorization': `Bearer ${token}` };
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : null });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data)}`);
+    return data;
+  }
+
+  async function testToken() {
+    try {
+      await apiFetch('GET', '/books');
+      setStatus('tokenStatus', 'Token is valid ✓', 'success');
+      showStatus('Token verified successfully', 'success');
+    } catch (e) {
+      setStatus('tokenStatus', 'Token invalid: ' + e.message, 'error');
+      showStatus('Token verification failed: ' + e.message, 'error');
+    }
+  }
+
+  document.getElementById('testTokenBtn').onclick = testToken;
+  document.getElementById('clearTokenBtn').onclick = () => {
+    document.getElementById('apiToken').value = '';
+    document.getElementById('tokenStatus').textContent = '';
+    document.getElementById('tokenStatus').style.display = 'none';
+  };
+
+  async function listBooks() {
+    const listEl = document.getElementById('bookList');
+    listEl.innerHTML = '<p>Loading...</p>';
+    try {
+      const books = await apiFetch('GET', '/books');
+      renderBooks(books);
+    } catch (e) {
+      listEl.innerHTML = '<p class="error">Error: ' + e.message + '</p>';
+      showStatus('Failed to list books: ' + e.message, 'error');
+    }
+  }
+
+  function renderBooks(books) {
+    const listEl = document.getElementById('bookList');
+    if (!books || books.length === 0) {
+      listEl.innerHTML = '<p class="empty">No books found.</p>';
+      return;
+    }
+    listEl.innerHTML = books.map(book => {
+      const lastRead = book.last_read ? new Date(book.last_read).toLocaleString() : '—';
+      const createdAt = book.created_at ? new Date(book.created_at).toLocaleString() : '—';
+      return `
+        <div class="book-card">
+          <h3>${escapeHtml(book.title)}</h3>
+          <p><strong>ISBN:</strong> ${escapeHtml(book.isbn.isbn)}</p>
+          <p><strong>Author(s):</strong> ${(book.authors || []).join(', ')}</p>
+          <p><strong>Owner:</strong> ${escapeHtml(book.owner)}</p>
+          <p><strong>Last read:</strong> ${lastRead}</p>
+          <p><strong>Created:</strong> ${createdAt}</p>
+          <div class="book-actions">
+            <button class="small-btn btn-secondary" onclick="markReadBook('${escapeAttr(book.isbn.isbn)}')">Mark Read</button>
+            <button class="small-btn btn-danger" onclick="removeBookFromList('${escapeAttr(book.isbn.isbn)}')">Remove</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function escapeAttr(text) {
+    return String(text).replace(/'/g, "&#39;");
+  }
+
+  document.getElementById('listBooksBtn').onclick = listBooks;
+
+  async function addBook() {
+    const input = document.getElementById('addIsbns');
+    const isbns = input.value.split(',').map(s => s.trim()).filter(Boolean);
+    if (isbns.length === 0) {
+      showStatus('Please enter at least one ISBN', 'error');
+      return;
+    }
+    const btn = document.getElementById('addBookBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('POST', '/books', { owner: '', isbns: isbns.map(i => ({ isbn: i })) });
+      showStatus('Book(s) added successfully', 'success');
+      input.value = '';
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to add book: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('addBookBtn').onclick = addBook;
+
+  async function removeBookFromList(isbn) {
+    if (!confirm(`Remove book with ISBN ${isbn}?`)) return;
+    const btn = document.getElementById('removeBookBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('DELETE', `/books/${encodeURIComponent(isbn)}`);
+      showStatus('Book removed', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to remove book: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('removeBookBtn').onclick = () => {
+    const isbn = document.getElementById('removeIsbn').value.trim();
+    if (!isbn) { showStatus('Please enter an ISBN', 'error'); return; }
+    removeBookFromList(isbn);
+  };
+
+  async function markReadBook(isbn) {
+    const btn = document.getElementById('markReadBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('PATCH', `/books/${encodeURIComponent(isbn)}/mark_read`);
+      showStatus('Marked as read', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to mark read: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('markReadBtn').onclick = () => {
+    const isbn = document.getElementById('markIsbn').value.trim();
+    if (!isbn) { showStatus('Please enter an ISBN', 'error'); return; }
+    markReadBook(isbn);
+  };
+
+  async function getRecommendation() {
+    const text = document.getElementById('recText').value.trim();
+    const limit = document.getElementById('recLimit').value;
+    if (!text) { showStatus('Please enter search text', 'error'); return; }
+    const listEl = document.getElementById('recList');
+    listEl.innerHTML = '<p>Loading...</p>';
+    try {
+      const recs = await apiFetch('GET', `/books/recommendation?text=${encodeURIComponent(text)}&limit=${limit}`);
+      renderRecommendations(recs);
+    } catch (e) {
+      listEl.innerHTML = '<p class="error">Error: ' + e.message + '</p>';
+      showStatus('Failed to get recommendation: ' + e.message, 'error');
+    }
+  }
+
+  function renderRecommendations(recs) {
+    const listEl = document.getElementById('recList');
+    if (!recs || recs.length === 0) {
+      listEl.innerHTML = '<p class="empty">No recommendations found.</p>';
+      return;
+    }
+    listEl.innerHTML = recs.map(book => {
+      const sim = book.cosine_simularity !== undefined ? book.cosine_simularity.toFixed(3) : '—';
+      return `
+        <div class="book-card">
+          <h3>${escapeHtml(book.title)}</h3>
+          <p><strong>ISBN:</strong> ${escapeHtml(book.isbn.isbn)}</p>
+          <p><strong>Author(s):</strong> ${(book.authors || []).join(', ')}</p>
+          <p><strong>Relevance:</strong> ${escapeHtml(book.relevant_text)}</p>
+          <p><strong>Similarity:</strong> ${sim}</p>
+          <p><strong>Owner:</strong> ${escapeHtml(book.owner)}</p>
+        </div>
+      `;
+    }).join('');
+  }
+  document.getElementById('getRecBtn').onclick = getRecommendation;
+
+  async function resetDatabase() {
+    if (!confirm('This will clear all books and seed sample data. Continue?')) return;
+    const btn = document.getElementById('resetBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('POST', '/reset');
+      showStatus('Database cleared and seeded', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to reset database: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('resetBtn').onclick = resetDatabase;
+</script>
+
+</body>
+</html>
