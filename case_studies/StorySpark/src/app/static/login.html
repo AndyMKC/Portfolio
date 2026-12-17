@@ -124,8 +124,17 @@
             callbacks: {
                 signInSuccessWithAuthResult: async (authResult) => {
                     const user = authResult.user;
-                    const token = await user.getIdToken();
-                    showSignedIn(user.email, token);
+                    const firebaseToken = await user.getIdToken();
+                    // Also capture the raw Google ID token (iss: accounts.google.com)
+                    // which is what the backend /auth expects.
+                    const googleIdToken = authResult.credential
+                        ? authResult.credential.idToken
+                        : null;
+                    if (googleIdToken) {
+                        localStorage.setItem('storyspark_id_token', googleIdToken);
+                        localStorage.setItem('storyspark_user_email', user.email);
+                    }
+                    showSignedIn(user.email, googleIdToken || firebaseToken);
                     return false; // Don't redirect, we handle UI update
                 }
             },
@@ -138,8 +147,10 @@
         // Auth state observer
         auth.onAuthStateChanged(async (user) => {
             if (user) {
-                const token = await user.getIdToken();
-                showSignedIn(user.email, token);
+                const storedToken = localStorage.getItem('storyspark_id_token');
+                const storedEmail = localStorage.getItem('storyspark_user_email') || user.email;
+                const token = storedToken || await user.getIdToken();
+                showSignedIn(storedEmail, token);
             } else {
                 showSignedOut();
             }
@@ -170,6 +181,8 @@
 
         // Sign out
         document.getElementById('signout-btn').addEventListener('click', () => {
+            localStorage.removeItem('storyspark_id_token');
+            localStorage.removeItem('storyspark_user_email');
             auth.signOut();
         });
     </script>
