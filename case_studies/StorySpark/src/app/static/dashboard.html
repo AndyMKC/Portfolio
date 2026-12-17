@@ -214,13 +214,27 @@
   auth.onAuthStateChanged(async (user) => {
     const storedToken = localStorage.getItem('storyspark_id_token');
     const storedEmail = localStorage.getItem('storyspark_user_email');
-    if (user && storedToken) {
-      showSignedInView(storedEmail || user.email, storedToken);
-    } else if (user) {
-      // Signed in via Firebase but no stored Google ID token yet — go to /login to get one
-      const token = await user.getIdToken();
-      showSignedInView(user.email, token);
+    if (user) {
+      // Firebase user is available — use Firebase token
+      try {
+        const token = await user.getIdToken();
+        localStorage.setItem('storyspark_id_token', token);
+        localStorage.setItem('storyspark_user_email', user.email);
+        showSignedInView(user.email, token);
+      } catch (e) {
+        // Fall back to stored token if Firebase token fetch fails
+        if (storedToken) {
+          showSignedInView(storedEmail, storedToken);
+        } else {
+          showSignedOutView();
+        }
+      }
+    } else if (storedToken) {
+      // Firebase still initializing but we have a stored token from /login.
+      // Don't redirect — Firebase may restore the user shortly.
+      showSignedInView(storedEmail, storedToken);
     } else {
+      // No Firebase user and no stored token — redirect to login
       showSignedOutView();
     }
   });
