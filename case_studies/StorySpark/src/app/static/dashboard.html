@@ -53,6 +53,7 @@
 <body>
 
 <h1>StorySpark Dashboard</h1>
+<p id="userGreeting" style="float:right; margin-top: 0.5rem; font-size: 1rem;"></p>
 <p>Manual API tester for book management endpoints. Requires a Google ID token (from <code>/login</code> or <code>gcloud auth print-identity-token</code>).</p>
 
   <div class="section">
@@ -60,39 +61,20 @@
     <h2>Authentication</h2>
     <span class="badge" id="authBadge">Required for all API calls</span>
   </div>
-  <div id="signedOutView">
-    <label for="apiToken">Google ID Token</label>
-    <textarea id="apiToken" rows="3" placeholder="Paste your Google ID token here..."></textarea>
-    <div class="form-row">
-      <div>
-        <button id="testTokenBtn">Test Token</button>
-      </div>
-      <div>
-        <button id="clearTokenBtn" class="btn-secondary">Clear</button>
-      </div>
-      <div>
-        <small>Not signed in? <a href="/login" target="_blank">Sign in via /login</a></small>
-      </div>
+  <label for="apiTokenAuto">Google ID Token (auto-filled)</label>
+  <textarea id="apiTokenAuto" rows="3" readonly></textarea>
+  <div class="form-row">
+    <div>
+      <button id="refreshTokenBtn">Refresh Token</button>
     </div>
-    <div id="tokenStatus" class="empty"></div>
-  </div>
-  <div id="signedInView" style="display:none;">
-    <p><strong>Signed in as:</strong> <span id="dashboardUserEmail"></span></p>
-    <label for="apiTokenAuto">Google ID Token (auto-filled)</label>
-    <textarea id="apiTokenAuto" rows="3" readonly></textarea>
-    <div class="form-row">
-      <div>
-        <button id="refreshTokenBtn">Refresh Token</button>
-      </div>
-      <div>
-        <button id="signoutDashboardBtn" class="btn-danger">Sign Out</button>
-      </div>
-      <div>
-        <small>Token valid for 1 hour.</small>
-      </div>
+    <div>
+      <button id="signoutDashboardBtn" class="btn-danger">Sign Out</button>
     </div>
-    <div id="tokenStatus" class="empty"></div>
+    <div>
+      <small>Token valid for 1 hour.</small>
+    </div>
   </div>
+  <div id="tokenStatus" class="empty"></div>
 </div>
 
 <div class="section">
@@ -179,38 +161,26 @@
   const auth = firebase.auth();
 
   function getToken() {
-    const signedInView = document.getElementById('signedInView');
     const autoEl = document.getElementById('apiTokenAuto');
-    const manualEl = document.getElementById('apiToken');
-    if (signedInView && signedInView.style.display !== 'none' && autoEl && autoEl.value.trim()) {
+    if (autoEl && autoEl.value.trim()) {
       return autoEl.value.trim();
-    }
-    if (manualEl) {
-      return manualEl.value.trim();
     }
     return '';
   }
 
   function showSignedInView(email, token) {
-    document.getElementById('signedOutView').style.display = 'none';
-    document.getElementById('signedInView').style.display = 'block';
-    document.getElementById('dashboardUserEmail').textContent = email;
     document.getElementById('apiTokenAuto').value = token || '';
     document.getElementById('authBadge').textContent = 'Signed in';
     document.getElementById('authBadge').style.background = '#e6f4ea';
     document.getElementById('authBadge').style.borderColor = '#b9e2be';
     document.getElementById('authBadge').style.color = '#0a0';
+    document.getElementById('userGreeting').textContent = 'Logged in as ' + email;
   }
 
   function showSignedOutView() {
-    document.getElementById('signedInView').style.display = 'none';
-    document.getElementById('signedOutView').style.display = 'block';
-    document.getElementById('authBadge').textContent = 'Required for all API calls';
-    document.getElementById('authBadge').style.background = '';
-    document.getElementById('authBadge').style.borderColor = '';
-    document.getElementById('authBadge').style.color = '';
     localStorage.removeItem('storyspark_id_token');
     localStorage.removeItem('storyspark_user_email');
+    window.location.href = '/login';
   }
 
   function setStatus(id, message, type) {
@@ -239,26 +209,6 @@
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data)}`);
     return data;
   }
-
-  async function testToken() {
-    try {
-      await apiFetch('GET', '/books');
-      setStatus('tokenStatus', 'Token is valid ✓', 'success');
-      showStatus('Token verified successfully', 'success');
-    } catch (e) {
-      setStatus('tokenStatus', 'Token invalid: ' + e.message, 'error');
-      showStatus('Token verification failed: ' + e.message, 'error');
-    }
-  }
-
-  document.getElementById('testTokenBtn').onclick = testToken;
-  document.getElementById('clearTokenBtn').onclick = () => {
-    document.getElementById('apiToken').value = '';
-    localStorage.removeItem('storyspark_id_token');
-    localStorage.removeItem('storyspark_user_email');
-    document.getElementById('tokenStatus').textContent = '';
-    document.getElementById('tokenStatus').style.display = 'none';
-  };
 
   // Firebase auth state — auto-fill token if already signed in via /login
   auth.onAuthStateChanged(async (user) => {
