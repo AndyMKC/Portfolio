@@ -124,17 +124,28 @@
             callbacks: {
                 signInSuccessWithAuthResult: async (authResult) => {
                     const user = authResult.user;
-                    const firebaseToken = await user.getIdToken();
-                    // Also capture the raw Google ID token (iss: accounts.google.com)
-                    // which is what the backend /auth expects.
-                    const googleIdToken = authResult.credential
-                        ? authResult.credential.idToken
-                        : null;
-                    if (googleIdToken) {
-                        localStorage.setItem('storyspark_id_token', googleIdToken);
-                        localStorage.setItem('storyspark_user_email', user.email);
+                    let token = null;
+                    // Try raw Google ID token from credential (may be null with CredentialHelper.NONE)
+                    try {
+                        token = authResult.credential ? authResult.credential.idToken : null;
+                    } catch (e) {
+                        console.log('Failed to get credential idToken:', e);
                     }
-                    showSignedIn(user.email, googleIdToken || firebaseToken);
+                    // Fallback to Firebase ID token
+                    if (!token) {
+                        try {
+                            token = await user.getIdToken();
+                        } catch (e) {
+                            console.log('Failed to get Firebase ID token:', e);
+                        }
+                    }
+                    console.log('Sign-in success: token=', token ? 'present' : 'null', 'email=', user.email);
+                    if (token) {
+                        localStorage.setItem('storyspark_id_token', token);
+                        localStorage.setItem('storyspark_user_email', user.email);
+                        console.log('Token persisted to localStorage');
+                    }
+                    showSignedIn(user.email, token);
                     return false; // Don't redirect, we handle UI update
                 }
             },
@@ -146,12 +157,21 @@
 
         // Auth state observer
         auth.onAuthStateChanged(async (user) => {
+            console.log('Auth state changed: user=', user ? user.email : 'null');
             if (user) {
                 const storedToken = localStorage.getItem('storyspark_id_token');
-                const token = storedToken || await user.getIdToken();
-                // Always persist the Google ID token and email for cross-page use (e.g. /dashboard)
-                localStorage.setItem('storyspark_id_token', token);
-                localStorage.setItem('storyspark_user_email', user.email);
+                console.log('Stored token=', storedToken ? 'present' : 'null');
+                let token = null;
+                try {
+                    token = storedToken || await user.getIdToken();
+                } catch (e) {
+                    console.log('Failed to get ID token:', e);
+                }
+                if (token) {
+                    localStorage.setItem('storyspark_id_token', token);
+                    localStorage.setItem('storyspark_user_email', user.email);
+                    console.log('Token persisted to localStorage');
+                }
                 showSignedIn(user.email, token);
             } else {
                 showSignedOut();
