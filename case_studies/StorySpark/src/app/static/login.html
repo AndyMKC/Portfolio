@@ -6,8 +6,6 @@
     <title>StorySpark - Sign In</title>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/ui/4.8.1/firebase-ui-auth.js"></script>
-    <link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/4.8.1/firebase-ui-auth.css" />
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -30,20 +28,24 @@
             color: #666;
             margin-bottom: 24px;
         }
-        #firebaseui-container {
-            margin-bottom: 24px;
-        }
         .btn {
             display: inline-block;
             padding: 12px 24px;
             background: #1a73e8;
             color: white;
             text-decoration: none;
+            border: none;
             border-radius: 4px;
             font-weight: 500;
+            cursor: pointer;
+            font-size: 1rem;
         }
         .btn:hover {
             background: #1557b0;
+        }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
         }
         .user-info {
             padding: 16px;
@@ -78,6 +80,11 @@
         .hidden {
             display: none;
         }
+        .error {
+            color: #c00;
+            margin-top: 12px;
+            font-size: 0.9em;
+        }
     </style>
 </head>
 <body>
@@ -85,17 +92,12 @@
         <h1>StorySpark</h1>
         <p class="subtitle">Sign in to access your book library</p>
 
-        <div id="firebaseui-container"></div>
+        <button id="signin-btn" class="btn">Sign in with Google</button>
+        <div id="error-msg" class="error hidden"></div>
 
         <div id="signed-in" class="hidden user-info">
             <h3>Signed in as <span id="user-email"></span></h3>
-            <p>Your Google ID token (valid 1 hour):</p>
-            <div class="token-box" id="token-display"></div>
-            <button class="copy-btn" id="copy-btn">Copy Token</button>
-            <p style="margin-top: 16px; font-size: 14px; color: #666;">
-                Use this token in Swagger UI: <a href="/docs" target="_blank">/docs</a> → Click "Authorize" → Paste token
-            </p>
-            <button class="btn" id="signout-btn" style="margin-top: 16px; background: #ea4335;">Sign Out</button>
+            <p>Redirecting to dashboard...</p>
         </div>
     </div>
 
@@ -116,88 +118,67 @@
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         console.log('Firebase auth initialized:', !!auth);
-        const ui = new firebaseui.auth.AuthUI(auth);
 
-        // FirebaseUI config
-        const uiConfig = {
-            signInOptions: [
-                firebase.auth.GoogleAuthProvider.PROVIDER_ID,
-            ],
-            callbacks: {
-                signInSuccessWithAuthResult: async (authResult) => {
-                    console.log('signInSuccessWithAuthResult called');
-                    const user = authResult.user;
-                    console.log('User from authResult:', user ? user.email : 'null');
-                    console.log('Credential present:', !!authResult.credential);
-                    console.log('Credential keys:', authResult.credential ? Object.keys(authResult.credential).join(', ') : 'none');
-                    let token = null;
-                    try {
-                        token = authResult.credential ? authResult.credential.idToken : null;
-                    } catch (e) {
-                        console.log('Failed to get credential idToken:', e);
-                    }
-                    if (!token) {
-                        try {
-                            token = await user.getIdToken();
-                        } catch (e) {
-                            console.log('Failed to get Firebase ID token:', e);
-                        }
-                    }
-                    console.log('Sign-in success: token=', token ? 'present' : 'null', 'email=', user.email);
-                    if (token) {
-                        // Pass token to dashboard via URL fragment (not sent to server)
-                        window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
-                    } else {
-                        console.log('No token obtained, cannot proceed to dashboard');
-                    }
-                    return false;
+        const signinBtn = document.getElementById('signin-btn');
+        const errorMsg = document.getElementById('error-msg');
+        const signedInDiv = document.getElementById('signed-in');
+        const userEmailSpan = document.getElementById('user-email');
+
+        signinBtn.addEventListener('click', async () => {
+            console.log('Sign in button clicked');
+            errorMsg.classList.add('hidden');
+            errorMsg.textContent = '';
+            signinBtn.disabled = true;
+            signinBtn.textContent = 'Signing in...';
+
+            try {
+                const provider = new firebase.auth.GoogleAuthProvider();
+                console.log('Calling signInWithPopup');
+                const result = await auth.signInWithPopup(provider);
+                console.log('signInWithPopup succeeded');
+                const user = result.user;
+                console.log('User:', user ? user.email : 'null');
+
+                let token = null;
+                try {
+                    token = await user.getIdToken();
+                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
+                } catch (e) {
+                    console.log('Failed to get Firebase ID token:', e);
                 }
-            },
-            credentialHelper: firebaseui.auth.CredentialHelper.NONE
-        };
 
-        // Start FirebaseUI
-        console.log('Calling ui.start()');
-        ui.start('#firebaseui-container', uiConfig);
+                if (!token) {
+                    console.log('No token obtained');
+                    errorMsg.textContent = 'Failed to obtain ID token. Please try again.';
+                    errorMsg.classList.remove('hidden');
+                    signinBtn.disabled = false;
+                    signinBtn.textContent = 'Sign in with Google';
+                    return;
+                }
 
-        // Auth state observer — only used to show/hide UI if user reloads /login
-        auth.onAuthStateChanged(async (user) => {
-            console.log('Auth state changed: user=', user ? user.email : 'null');
-            if (user) {
-                showSignedIn(user.email, null);
-            } else {
-                showSignedOut();
+                console.log('Redirecting to dashboard with token');
+                signedInDiv.classList.remove('hidden');
+                userEmailSpan.textContent = user.email;
+
+                // Pass token to dashboard via URL fragment (not sent to server)
+                window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
+            } catch (e) {
+                console.log('signInWithPopup failed:', e);
+                errorMsg.textContent = 'Sign in failed: ' + (e.message || String(e));
+                errorMsg.classList.remove('hidden');
+                signinBtn.disabled = false;
+                signinBtn.textContent = 'Sign in with Google';
             }
         });
 
-        function showSignedIn(email, token) {
-            document.getElementById('firebaseui-container').classList.add('hidden');
-            document.getElementById('signed-in').classList.remove('hidden');
-            document.getElementById('user-email').textContent = email;
-            document.getElementById('token-display').textContent = token;
-        }
-
-        function showSignedOut() {
-            document.getElementById('firebaseui-container').classList.remove('hidden');
-            document.getElementById('signed-in').classList.add('hidden');
-        }
-
-        // Copy token to clipboard
-        document.getElementById('copy-btn').addEventListener('click', () => {
-            const token = document.getElementById('token-display').textContent;
-            navigator.clipboard.writeText(token).then(() => {
-                const btn = document.getElementById('copy-btn');
-                const original = btn.textContent;
-                btn.textContent = 'Copied!';
-                setTimeout(() => btn.textContent = original, 2000);
-            });
-        });
-
-        // Sign out
-        document.getElementById('signout-btn').addEventListener('click', () => {
-            localStorage.removeItem('storyspark_id_token');
-            localStorage.removeItem('storyspark_user_email');
-            auth.signOut();
+        // Auth state observer — only used if user reloads /login while already signed in
+        auth.onAuthStateChanged(async (user) => {
+            console.log('Auth state changed: user=', user ? user.email : 'null');
+            if (user) {
+                // Already signed in — redirect to dashboard but we don't have the token here
+                // User can sign in again via the button to get the token
+                console.log('Already signed in via Firebase session');
+            }
         });
     </script>
 </body>
