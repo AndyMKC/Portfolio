@@ -160,6 +160,20 @@
   firebase.initializeApp(firebaseConfig);
   const auth = firebase.auth();
 
+  // Read token from URL hash (set by /login redirect on successful sign-in)
+  // Hash fragments are not sent to the server, so this is safe for passing ID tokens
+  let tokenFromHash = null;
+  let emailFromHash = null;
+  let hasRedirected = false;
+  const hashMatch = window.location.hash.match(/[?&]token=([^&]*)/);
+  const emailMatch = window.location.hash.match(/[?&]email=([^&]*)/);
+  if (hashMatch) {
+    tokenFromHash = decodeURIComponent(hashMatch[1]);
+    emailFromHash = emailMatch ? decodeURIComponent(emailMatch[1]) : null;
+    // Clear the hash from the URL without reloading
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  }
+
   function getToken() {
     const autoEl = document.getElementById('apiTokenAuto');
     if (autoEl && autoEl.value.trim()) {
@@ -178,8 +192,6 @@
   }
 
   function showSignedOutView() {
-    localStorage.removeItem('storyspark_id_token');
-    localStorage.removeItem('storyspark_user_email');
     hasRedirected = true;
     window.location.href = '/login';
   }
@@ -211,36 +223,15 @@
     return data;
   }
 
-  // Firebase auth state — auto-fill token if already signed in via /login
-  let hasRedirected = false;
-  auth.onAuthStateChanged(async (user) => {
-    if (hasRedirected) return;
-    const storedToken = localStorage.getItem('storyspark_id_token');
-    const storedEmail = localStorage.getItem('storyspark_user_email');
-    if (user) {
-      // Firebase user is available — use Firebase token
-      try {
-        const token = await user.getIdToken();
-        localStorage.setItem('storyspark_id_token', token);
-        localStorage.setItem('storyspark_user_email', user.email);
-        showSignedInView(user.email, token);
-      } catch (e) {
-        // Fall back to stored token if Firebase token fetch fails
-        if (storedToken) {
-          showSignedInView(storedEmail, storedToken);
-        } else {
-          showSignedOutView();
-        }
-      }
-    } else if (storedToken) {
-      // Firebase still initializing but we have a stored token from /login.
-      // Don't redirect — Firebase may restore the user shortly.
-      showSignedInView(storedEmail, storedToken);
-    } else {
-      // No Firebase user and no stored token — redirect to login
-      showSignedOutView();
-    }
-  });
+  // Token comes from URL hash (set by /login redirect). No Firebase session needed.
+  if (tokenFromHash) {
+    showSignedInView(emailFromHash || 'user', tokenFromHash);
+    console.log('Token loaded from URL hash, email=', emailFromHash);
+  } else {
+    // No token — redirect to login
+    hasRedirected = true;
+    window.location.href = '/login';
+  }
 
   document.getElementById('refreshTokenBtn').onclick = async () => {
     const user = auth.currentUser;
