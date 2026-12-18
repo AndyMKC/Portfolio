@@ -117,7 +117,6 @@
 
         // FirebaseUI config
         const uiConfig = {
-            signInSuccessUrl: '/login',
             signInOptions: [
                 firebase.auth.GoogleAuthProvider.PROVIDER_ID,
             ],
@@ -125,13 +124,11 @@
                 signInSuccessWithAuthResult: async (authResult) => {
                     const user = authResult.user;
                     let token = null;
-                    // Try raw Google ID token from credential (may be null with CredentialHelper.NONE)
                     try {
                         token = authResult.credential ? authResult.credential.idToken : null;
                     } catch (e) {
                         console.log('Failed to get credential idToken:', e);
                     }
-                    // Fallback to Firebase ID token
                     if (!token) {
                         try {
                             token = await user.getIdToken();
@@ -141,12 +138,12 @@
                     }
                     console.log('Sign-in success: token=', token ? 'present' : 'null', 'email=', user.email);
                     if (token) {
-                        localStorage.setItem('storyspark_id_token', token);
-                        localStorage.setItem('storyspark_user_email', user.email);
-                        console.log('Token persisted to localStorage');
+                        // Pass token to dashboard via URL fragment (not sent to server)
+                        window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
+                    } else {
+                        console.log('No token obtained, cannot proceed to dashboard');
                     }
-                    showSignedIn(user.email, token);
-                    return false; // Don't redirect, we handle UI update
+                    return false;
                 }
             },
             credentialHelper: firebaseui.auth.CredentialHelper.NONE
@@ -155,24 +152,11 @@
         // Start FirebaseUI
         ui.start('#firebaseui-container', uiConfig);
 
-        // Auth state observer
+        // Auth state observer — only used to show/hide UI if user reloads /login
         auth.onAuthStateChanged(async (user) => {
             console.log('Auth state changed: user=', user ? user.email : 'null');
             if (user) {
-                const storedToken = localStorage.getItem('storyspark_id_token');
-                console.log('Stored token=', storedToken ? 'present' : 'null');
-                let token = null;
-                try {
-                    token = storedToken || await user.getIdToken();
-                } catch (e) {
-                    console.log('Failed to get ID token:', e);
-                }
-                if (token) {
-                    localStorage.setItem('storyspark_id_token', token);
-                    localStorage.setItem('storyspark_user_email', user.email);
-                    console.log('Token persisted to localStorage');
-                }
-                showSignedIn(user.email, token);
+                showSignedIn(user.email, null);
             } else {
                 showSignedOut();
             }
