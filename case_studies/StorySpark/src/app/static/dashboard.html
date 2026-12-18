@@ -225,8 +225,17 @@
     showSignedInView(emailFromHash || 'user', tokenFromHash);
     console.log('Token loaded from URL hash, email=', emailFromHash);
   } else {
-    // No token — redirect to login
-    window.location.href = '/login';
+    // Fall back to a token persisted in this tab (e.g. after refresh or direct access
+    // within the same session after signing in via /login)
+    const storedToken = sessionStorage.getItem('storyspark_id_token');
+    const storedEmail = sessionStorage.getItem('storyspark_user_email');
+    if (storedToken) {
+      showSignedInView(storedEmail || 'user', storedToken);
+      console.log('Token loaded from sessionStorage, email=', storedEmail);
+    } else {
+      // No token — redirect to login
+      window.location.href = '/login';
+    }
   }
 
   document.getElementById('refreshTokenBtn').onclick = async () => {

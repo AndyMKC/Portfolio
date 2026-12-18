@@ -128,6 +128,9 @@
                     console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
                     if (token) {
                         console.log('Redirecting to dashboard with token');
+                        // Persist in this tab so /dashboard survives refresh / direct access
+                        sessionStorage.setItem('storyspark_id_token', token);
+                        sessionStorage.setItem('storyspark_user_email', user.email);
                         window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
                     } else {
                         console.log('No token obtained from existing session');
