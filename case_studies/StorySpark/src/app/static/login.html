@@ -73,11 +73,6 @@
 
         <button id="signin-btn" class="btn">Sign in with Google</button>
         <div id="error-msg" class="error hidden"></div>
-
-        <div id="signed-in" class="hidden user-info">
-            <h3>Signed in as <span id="user-email"></span></h3>
-            <p>Redirecting to dashboard...</p>
-        </div>
     </div>
 
     <script>
@@ -100,49 +95,23 @@
 
         const signinBtn = document.getElementById('signin-btn');
         const errorMsg = document.getElementById('error-msg');
-        const signedInDiv = document.getElementById('signed-in');
-        const userEmailSpan = document.getElementById('user-email');
 
         signinBtn.addEventListener('click', async () => {
             console.log('Sign in button clicked');
             errorMsg.classList.add('hidden');
             errorMsg.textContent = '';
             signinBtn.disabled = true;
-            signinBtn.textContent = 'Signing in...';
+            signinBtn.textContent = 'Redirecting to Google...';
 
             try {
                 const provider = new firebase.auth.GoogleAuthProvider();
-                console.log('Calling signInWithPopup');
-                const result = await auth.signInWithPopup(provider);
-                console.log('signInWithPopup succeeded');
-                const user = result.user;
-                console.log('User:', user ? user.email : 'null');
-
-                let token = null;
-                try {
-                    token = await user.getIdToken();
-                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
-                } catch (e) {
-                    console.log('Failed to get Firebase ID token:', e);
-                }
-
-                if (!token) {
-                    console.log('No token obtained');
-                    errorMsg.textContent = 'Failed to obtain ID token. Please try again.';
-                    errorMsg.classList.remove('hidden');
-                    signinBtn.disabled = false;
-                    signinBtn.textContent = 'Sign in with Google';
-                    return;
-                }
-
-                console.log('Redirecting to dashboard with token');
-                signedInDiv.classList.remove('hidden');
-                userEmailSpan.textContent = user.email;
-
-                // Pass token to dashboard via URL fragment (not sent to server)
-                window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
+                console.log('Calling signInWithRedirect');
+                await auth.signInWithRedirect(provider);
+                // On success the page navigates to Google. When the user returns to
+                // /login, onAuthStateChanged acquires a fresh token and redirects to
+                // /dashboard#token=...&email=...
             } catch (e) {
-                console.log('signInWithPopup failed:', e);
+                console.log('signInWithRedirect failed:', e);
                 errorMsg.textContent = 'Sign in failed: ' + (e.message || String(e));
                 errorMsg.classList.remove('hidden');
                 signinBtn.disabled = false;
