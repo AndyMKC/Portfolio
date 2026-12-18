@@ -165,8 +165,8 @@
   let tokenFromHash = null;
   let emailFromHash = null;
   let hasRedirected = false;
-  const hashMatch = window.location.hash.match(/[?&]token=([^&]*)/);
-  const emailMatch = window.location.hash.match(/[?&]email=([^&]*)/);
+  const hashMatch = window.location.hash.match(/[#?&]token=([^&]*)/);
+  const emailMatch = window.location.hash.match(/[#?&]email=([^&]*)/);
   if (hashMatch) {
     tokenFromHash = decodeURIComponent(hashMatch[1]);
     emailFromHash = emailMatch ? decodeURIComponent(emailMatch[1]) : null;
