@@ -163,8 +163,8 @@
   // Hash fragments are not sent to the server, so this is safe for passing ID tokens
   let tokenFromHash = null;
   let emailFromHash = null;
-  const hashMatch = window.location.hash.match(/[?&]token=([^&]*)/);
-  const emailMatch = window.location.hash.match(/[?&]email=([^&]*)/);
+  const hashMatch = window.location.hash.match(/[#?&]token=([^&]*)/);
+  const emailMatch = window.location.hash.match(/[#?&]email=([^&]*)/);
   if (hashMatch) {
     tokenFromHash = decodeURIComponent(hashMatch[1]);
     emailFromHash = emailMatch ? decodeURIComponent(emailMatch[1]) : null;

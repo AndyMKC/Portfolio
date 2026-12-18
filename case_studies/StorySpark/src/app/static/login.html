@@ -150,13 +150,22 @@
             }
         });
 
-        // Auth state observer — only used if user reloads /login while already signed in
+        // Auth state observer — if user already has a Firebase session, get token and redirect to dashboard
         auth.onAuthStateChanged(async (user) => {
             console.log('Auth state changed: user=', user ? user.email : 'null');
             if (user) {
-                // Already signed in — redirect to dashboard but we don't have the token here
-                // User can sign in again via the button to get the token
-                console.log('Already signed in via Firebase session');
+                try {
+                    const token = await user.getIdToken();
+                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
+                    if (token) {
+                        console.log('Redirecting to dashboard with token');
+                        window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
+                    } else {
+                        console.log('No token obtained from existing session');
+                    }
+                } catch (e) {
+                    console.log('Failed to get ID token:', e);
+                }
             }
         });
     </script>
