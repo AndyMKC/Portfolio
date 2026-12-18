@@ -74,8 +74,7 @@
       <small>Token valid for 1 hour.</small>
     </div>
   </div>
-  <div id="tokenStatus" class="empty"></div>
-</div>
+  </div>
 
 <div class="section">
   <div class="section-header">
@@ -164,7 +163,6 @@
   // Hash fragments are not sent to the server, so this is safe for passing ID tokens
   let tokenFromHash = null;
   let emailFromHash = null;
-  let hasRedirected = false;
   const hashMatch = window.location.hash.match(/[#?&]token=([^&]*)/);
   const emailMatch = window.location.hash.match(/[#?&]email=([^&]*)/);
   if (hashMatch) {
@@ -192,7 +190,6 @@
   }
 
   function showSignedOutView() {
-    hasRedirected = true;
     window.location.href = '/login';
   }
 
@@ -229,7 +226,6 @@
     console.log('Token loaded from URL hash, email=', emailFromHash);
   } else {
     // No token — redirect to login
-    hasRedirected = true;
     window.location.href = '/login';
   }
 
@@ -238,7 +234,6 @@
     if (!user) { showStatus('Not signed in', 'error'); return; }
     try {
       const token = await user.getIdToken(true);
-      localStorage.setItem('storyspark_id_token', token);
       document.getElementById('apiTokenAuto').value = token;
       showStatus('Token refreshed', 'success');
     } catch (e) {
@@ -247,8 +242,6 @@
   };
 
   document.getElementById('signoutDashboardBtn').onclick = () => {
-    localStorage.removeItem('storyspark_id_token');
-    localStorage.removeItem('storyspark_user_email');
     auth.signOut();
     showSignedOutView();
     showStatus('Signed out', 'success');
