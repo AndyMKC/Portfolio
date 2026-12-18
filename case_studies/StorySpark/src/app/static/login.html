@@ -100,6 +100,7 @@
     </div>
 
     <script>
+        console.log('login.html script started');
         // Firebase config injected at build time by CI/CD
         const firebaseConfig = {
             apiKey: "__FIREBASE_API_KEY__",
@@ -111,8 +112,10 @@
         };
 
         // Initialize Firebase
+        console.log('Firebase config loaded:', !!firebaseConfig.apiKey, 'authDomain=', firebaseConfig.authDomain);
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
+        console.log('Firebase auth initialized:', !!auth);
         const ui = new firebaseui.auth.AuthUI(auth);
 
         // FirebaseUI config
@@ -122,7 +125,11 @@
             ],
             callbacks: {
                 signInSuccessWithAuthResult: async (authResult) => {
+                    console.log('signInSuccessWithAuthResult called');
                     const user = authResult.user;
+                    console.log('User from authResult:', user ? user.email : 'null');
+                    console.log('Credential present:', !!authResult.credential);
+                    console.log('Credential keys:', authResult.credential ? Object.keys(authResult.credential).join(', ') : 'none');
                     let token = null;
                     try {
                         token = authResult.credential ? authResult.credential.idToken : null;
@@ -150,6 +157,7 @@
         };
 
         // Start FirebaseUI
+        console.log('Calling ui.start()');
         ui.start('#firebaseui-container', uiConfig);
 
         // Auth state observer — only used to show/hide UI if user reloads /login
