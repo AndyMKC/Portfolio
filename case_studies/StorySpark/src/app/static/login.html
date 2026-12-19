@@ -111,13 +111,11 @@
                 const user = result.user;
                 console.log('User:', user ? user.email : 'null');
 
-                let token = null;
-                try {
-                    token = await user.getIdToken();
-                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
-                } catch (e) {
-                    console.log('Failed to get Firebase ID token:', e);
-                }
+                // result.credential.idToken is the Google OAuth2 ID token (what the
+                // API expects). user.getIdToken() returns a Firebase ID token which
+                // the server's verify_oauth2_token() rejects.
+                const token = result.credential?.idToken || null;
+                console.log('Google OAuth2 ID token:', token ? 'present (length=' + token.length + ')' : 'null');
 
                 if (!token) {
                     console.log('No token obtained');
@@ -148,16 +146,23 @@
             console.log('Auth state changed: user=', user ? user.email : 'null');
             if (user) {
                 try {
-                    const token = await user.getIdToken();
-                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
-                    if (token) {
-                        console.log('Redirecting to dashboard with token');
-                        sessionStorage.setItem('storyspark_id_token', token);
-                        sessionStorage.setItem('storyspark_user_email', user.email);
-                        window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
-                    } else {
-                        console.log('No token obtained from existing session');
+                    // Prefer the Google OAuth2 ID token stored during sign-in
+                    // (user.getIdToken() returns a Firebase ID token which the
+                    // server's verify_oauth2_token() rejects).
+                    const storedToken = sessionStorage.getItem('storyspark_id_token');
+                    const storedEmail = sessionStorage.getItem('storyspark_user_email');
+                    let token = storedToken || null;
+
+                    if (!token) {
+                        console.log('No Google OAuth2 ID token in storage; cannot redirect without valid API token');
+                        return;
                     }
+
+                    console.log('Google OAuth2 ID token:', token ? 'present (length=' + token.length + ')' : 'null');
+                    console.log('Redirecting to dashboard with token');
+                    sessionStorage.setItem('storyspark_id_token', token);
+                    sessionStorage.setItem('storyspark_user_email', user.email);
+                    window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(storedEmail || user.email);
                 } catch (e) {
                     console.log('Failed to get ID token:', e);
                 }
