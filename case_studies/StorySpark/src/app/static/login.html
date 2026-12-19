@@ -93,6 +93,16 @@
         const auth = firebase.auth();
         console.log('Firebase auth initialized:', !!auth);
 
+        // Process any pending redirect result (needed after signInWithRedirect completes)
+        // Ensures onAuthStateChanged fires with the user when returning from Google
+        auth.getRedirectResult().then((result) => {
+            if (result.user) {
+                console.log('Redirect result processed: user=', result.user.email);
+            }
+        }).catch((e) => {
+            console.log('getRedirectResult: no pending result or error:', e.message || String(e));
+        });
+
         const signinBtn = document.getElementById('signin-btn');
         const errorMsg = document.getElementById('error-msg');
 
