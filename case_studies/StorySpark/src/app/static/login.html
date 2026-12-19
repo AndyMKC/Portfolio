@@ -93,16 +93,6 @@
         const auth = firebase.auth();
         console.log('Firebase auth initialized:', !!auth);
 
-        // Process any pending redirect result (needed after signInWithRedirect completes)
-        // Ensures onAuthStateChanged fires with the user when returning from Google
-        auth.getRedirectResult().then((result) => {
-            if (result.user) {
-                console.log('Redirect result processed: user=', result.user.email);
-            }
-        }).catch((e) => {
-            console.log('getRedirectResult: no pending result or error:', e.message || String(e));
-        });
-
         const signinBtn = document.getElementById('signin-btn');
         const errorMsg = document.getElementById('error-msg');
 
@@ -111,17 +101,41 @@
             errorMsg.classList.add('hidden');
             errorMsg.textContent = '';
             signinBtn.disabled = true;
-            signinBtn.textContent = 'Redirecting to Google...';
+            signinBtn.textContent = 'Signing in...';
 
             try {
                 const provider = new firebase.auth.GoogleAuthProvider();
-                console.log('Calling signInWithRedirect');
-                await auth.signInWithRedirect(provider);
-                // On success the page navigates to Google. When the user returns to
-                // /login, onAuthStateChanged acquires a fresh token and redirects to
-                // /dashboard#token=...&email=...
+                console.log('Calling signInWithPopup');
+                const result = await auth.signInWithPopup(provider);
+                console.log('signInWithPopup succeeded');
+                const user = result.user;
+                console.log('User:', user ? user.email : 'null');
+
+                let token = null;
+                try {
+                    token = await user.getIdToken();
+                    console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
+                } catch (e) {
+                    console.log('Failed to get Firebase ID token:', e);
+                }
+
+                if (!token) {
+                    console.log('No token obtained');
+                    errorMsg.textContent = 'Failed to obtain ID token. Please try again.';
+                    errorMsg.classList.remove('hidden');
+                    signinBtn.disabled = false;
+                    signinBtn.textContent = 'Sign in with Google';
+                    return;
+                }
+
+                console.log('Redirecting to dashboard with token');
+                // Persist in this tab so /dashboard survives refresh / direct access
+                sessionStorage.setItem('storyspark_id_token', token);
+                sessionStorage.setItem('storyspark_user_email', user.email);
+                // Pass token to dashboard via URL fragment (not sent to server)
+                window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
             } catch (e) {
-                console.log('signInWithRedirect failed:', e);
+                console.log('signInWithPopup failed:', e);
                 errorMsg.textContent = 'Sign in failed: ' + (e.message || String(e));
                 errorMsg.classList.remove('hidden');
                 signinBtn.disabled = false;
@@ -138,7 +152,6 @@
                     console.log('Firebase ID token:', token ? 'present (length=' + token.length + ')' : 'null');
                     if (token) {
                         console.log('Redirecting to dashboard with token');
-                        // Persist in this tab so /dashboard survives refresh / direct access
                         sessionStorage.setItem('storyspark_id_token', token);
                         sessionStorage.setItem('storyspark_user_email', user.email);
                         window.location.href = '/dashboard#token=' + encodeURIComponent(token) + '&email=' + encodeURIComponent(user.email);
