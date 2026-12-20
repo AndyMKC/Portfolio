@@ -249,7 +249,17 @@ def _create_redis_client() -> Optional["redis.Redis"]:
     if not host:
         return None
 
-    port = int(os.environ.get("REDIS_PORT", "6379"))
+    # Redis Cloud public_endpoint may already include the port (host:port).
+    # Split it out so we don't double-append REDIS_PORT.
+    if ":" in host:
+        host, port_str = host.rsplit(":", 1)
+        try:
+            port = int(port_str)
+        except ValueError:
+            port = int(os.environ.get("REDIS_PORT", "6379"))
+    else:
+        port = int(os.environ.get("REDIS_PORT", "6379"))
+
     password = os.environ.get("REDIS_PASSWORD")
     username = os.environ.get("REDIS_USERNAME", "default")
     ssl = os.environ.get("REDIS_SSL", "false").lower() == "true"
