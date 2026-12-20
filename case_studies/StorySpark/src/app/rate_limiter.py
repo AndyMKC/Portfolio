@@ -250,19 +250,26 @@ def _create_redis_client() -> Optional["redis.Redis"]:
         return None
 
     # Redis Cloud public_endpoint may already include the port (host:port).
-    # Split it out so we don't double-append REDIS_PORT.
+    # That embedded port is typically the plain-text port; when SSL is enabled
+    # the TLS port is REDIS_PORT (e.g. 6380). So strip the embedded port and
+    # use REDIS_PORT whenever SSL is on.
+    embedded_port = None
     if ":" in host:
         host, port_str = host.rsplit(":", 1)
-        try:
-            port = int(port_str)
-        except ValueError:
-            port = int(os.environ.get("REDIS_PORT", "6379"))
-    else:
+        if port_str.isdigit():
+            embedded_port = int(port_str)
+
+    ssl = os.environ.get("REDIS_SSL", "false").lower() == "true"
+
+    if ssl:
         port = int(os.environ.get("REDIS_PORT", "6379"))
+    else:
+        port = embedded_port if embedded_port is not None else int(
+            os.environ.get("REDIS_PORT", "6379")
+        )
 
     password = os.environ.get("REDIS_PASSWORD")
     username = os.environ.get("REDIS_USERNAME", "default")
-    ssl = os.environ.get("REDIS_SSL", "false").lower() == "true"
 
     try:
         return redis.Redis(
