@@ -25,7 +25,7 @@ logger = logging.getLogger("app-log")
 # ─── Shared Rate Limit Constants ──────────────────────────────────────
 # Single source of truth for rate limit config used by both middleware and OpenAPI
 RATE_LIMIT_CONFIG = {
-    "limit": 100,
+    "limit": 1000,
     "window_seconds": 3600,
     "exempt_paths": {"/healthz", "/login", "/dashboard", "/static"},  # paths fully exempt from rate limiting
 }
