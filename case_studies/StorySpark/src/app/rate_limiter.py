@@ -54,7 +54,7 @@ class RateLimitConfig:
     def from_env(cls) -> "RateLimitConfig":
         raw_exempt = os.environ.get("RATE_LIMIT_EXEMPT_PATHS", "")
         return cls(
-            limit=int(os.environ.get("RATE_LIMIT_REQUESTS", "100")),
+            limit=int(os.environ.get("RATE_LIMIT_REQUESTS", "1000")),
             window_seconds=int(os.environ.get("RATE_LIMIT_WINDOW_SECONDS", "3600")),
             exempt_paths=set(p.strip() for p in raw_exempt.split(",") if p.strip()),
         )
