@@ -391,10 +391,10 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         name  = "REDIS_USERNAME"
         value = "default"
       }
-      env {
-        name  = "REDIS_SSL"
-        value = "true"
-      }
+       env {
+         name  = "REDIS_SSL"
+         value = "false"
+       }
     }
     volumes {
       name = var.model_export_bucket_volume_name
