@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StorySpark Debug</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --fg: #e6e6e6;
+    --card: #1a1d24;
+    --border: #2a2e38;
+    --muted: #8b90a0;
+    --accent: #4a9eff;
+    --accent-hover: #3a8eef;
+    --success: #2ecc71;
+    --danger: #e74c3c;
+    --warning: #f39c12;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: var(--fg); background: var(--bg); }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+  h2 { font-size: 1.25rem; margin: 1.5rem 0 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.25rem; }
+  p { margin: 0.5rem 0; }
+  code { background: var(--card); padding: 0.1rem 0.3rem; border-radius: 3px; font-family: ui-monospace, monospace; font-size: 0.9em; }
+  pre { background: var(--card); padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85em; margin: 0.5rem 0; }
+  .section { margin-bottom: 2rem; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .badge { background: var(--card); border: 1px solid var(--border); padding: 0.1rem 0.5rem; border-radius: 12px; font-size: 0.8em; color: var(--muted); }
+  label { display: block; margin: 0.5rem 0 0.2rem; font-size: 0.9em; font-weight: 600; }
+  input, select, textarea { width: 100%; padding: 0.5rem; border: 1px solid var(--border); border-radius: 4px; font-size: 1rem; margin-bottom: 0.75rem; background: var(--bg); color: var(--fg); }
+  button { padding: 0.6rem 1.2rem; font-size: 1rem; cursor: pointer; border: none; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 600; }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary { background: #555; }
+  .btn-secondary:hover { background: #444; }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: #c0392b; }
+  .btn-success { background: var(--success); color: #000; }
+  .btn-success:hover { background: #27ae60; }
+  .btn-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; }
+  .form-row > div { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { font-weight: 600; background: var(--card); }
+  tr:hover { background: var(--card); }
+  .empty { color: var(--muted); font-style: italic; }
+  #status { margin-top: 1rem; padding: 0.75rem; border-radius: 4px; font-size: 0.9em; display: none; }
+  #status.error { background: #3a1a1a; color: #ff6b6b; border: 1px solid #5a2a2a; display: block; }
+  #status.success { background: #1a3a2a; color: #6bff9b; border: 1px solid #2a5a3a; display: block; }
+  .token-box { background: var(--bg); padding: 0.5rem; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 0.85em; word-break: break-all; max-height: 120px; overflow-y: auto; border: 1px solid var(--border); }
+  .book-card { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; margin-bottom: 0.75rem; background: var(--bg); }
+  .book-card h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
+  .book-card p { margin: 0.25rem 0; font-size: 0.9em; color: var(--muted); }
+  .book-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+  .small-btn { font-size: 0.85em; padding: 0.3rem 0.6rem; }
+  .badges { margin-bottom: 0.5rem; }
+  .badge.small { font-size: 0.75em; padding: 0.1rem 0.35rem; margin-right: 0.35rem; }
+  .book-actions .small-btn { font-size: 0.8em; padding: 0.3rem 0.6rem; }
+</style>
+</head>
+<body>
+
+<h1>StorySpark Debug</h1>
+<p id="userGreeting" style="float:right; margin-top: 0.5rem; font-size: 1rem;"></p>
+<p>Manual API tester for book management endpoints. Requires a Google ID token (from <code>/login</code> or <code>gcloud auth print-identity-token</code>).</p>
+
+  <div class="section">
+  <div class="section-header">
+    <h2>Authentication</h2>
+    <span class="badge" id="authBadge">Required for all API calls</span>
+  </div>
+  <label for="apiTokenAuto">Google ID Token (auto-filled)</label>
+  <textarea id="apiTokenAuto" rows="3" readonly class="token-box"></textarea>
+  <div class="form-row">
+    <div>
+      <button id="refreshTokenBtn">Refresh Token</button>
+    </div>
+    <div>
+      <button id="signoutDashboardBtn" class="btn-danger">Sign Out</button>
+    </div>
+    <div>
+      <small style="color:var(--muted);">Token valid for 1 hour.</small>
+    </div>
+  </div>
+  </div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>List Books</h2>
+    <span class="badge">GET /books</span>
+  </div>
+  <button id="listBooksBtn">Refresh Book List</button>
+  <div id="bookList"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Add Book</h2>
+    <span class="badge">POST /books</span>
+  </div>
+  <label for="addIsbns">ISBNs (comma-separated)</label>
+  <input type="text" id="addIsbns" placeholder="e.g. 978-0448487311, 978-142311411-6">
+  <button id="addBookBtn" class="btn-success">Add Book(s)</button>
+  <div id="addStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Remove Book</h2>
+    <span class="badge">DELETE /books/{isbn}</span>
+  </div>
+  <label for="removeIsbn">ISBN</label>
+  <input type="text" id="removeIsbn" placeholder="e.g. 978-0448487311">
+  <button id="removeBookBtn" class="btn-danger">Remove Book</button>
+  <div id="removeStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Mark Read</h2>
+    <span class="badge">PATCH /books/{isbn}/mark_read</span>
+  </div>
+  <label for="markIsbn">ISBN</label>
+  <input type="text" id="markIsbn" placeholder="e.g. 978-0448487311">
+  <button id="markReadBtn">Mark Read</button>
+  <div id="markStatus"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Get Recommendation</h2>
+    <span class="badge">GET /books/recommendation</span>
+  </div>
+  <label for="recText">Search text</label>
+  <input type="text" id="recText" placeholder="e.g. canoe">
+  <label for="recLimit">Limit</label>
+  <input type="number" id="recLimit" value="10" min="1">
+  <button id="getRecBtn">Get Recommendation</button>
+  <div id="recList"></div>
+</div>
+
+<div class="section">
+  <div class="section-header">
+    <h2>Reset Database</h2>
+    <span class="badge">POST /reset</span>
+  </div>
+  <p style="font-size: 0.9em; color: var(--muted);">Clears all tables and seeds sample books for the authenticated user.</p>
+  <button id="resetBtn" class="btn-danger">Clear &amp; Seed Database</button>
+  <div id="resetStatus"></div>
+</div>
+
+<div id="status"></div>
+
+<script>
+  const API_BASE = window.location.origin;
+
+  const firebaseConfig = {
+    apiKey: "__FIREBASE_API_KEY__",
+    authDomain: "__FIREBASE_AUTH_DOMAIN__",
+    projectId: "__FIREBASE_PROJECT_ID__",
+    storageBucket: "__FIREBASE_STORAGE_BUCKET__",
+    messagingSenderId: "__FIREBASE_MESSAGING_SENDER_ID__",
+    appId: "__FIREBASE_APP_ID__"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+
+  let tokenFromHash = null;
+  let emailFromHash = null;
+  const hashMatch = window.location.hash.match(/[#?&]token=([^&]*)/);
+  const emailMatch = window.location.hash.match(/[#?&]email=([^&]*)/);
+  if (hashMatch) {
+    tokenFromHash = decodeURIComponent(hashMatch[1]);
+    emailFromHash = emailMatch ? decodeURIComponent(emailMatch[1]) : null;
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  }
+
+  function getToken() {
+    const autoEl = document.getElementById('apiTokenAuto');
+    if (autoEl && autoEl.value.trim()) return autoEl.value.trim();
+    return '';
+  }
+
+  function showSignedInView(email, token) {
+    document.getElementById('apiTokenAuto').value = token || '';
+    document.getElementById('authBadge').textContent = 'Signed in';
+    document.getElementById('authBadge').style.background = '#1a3a2a';
+    document.getElementById('authBadge').style.borderColor = '#2a5a3a';
+    document.getElementById('authBadge').style.color = '#6bff9b';
+    document.getElementById('userGreeting').textContent = 'Logged in as ' + email;
+  }
+
+  function showSignedOutView() {
+    window.location.href = '/login';
+  }
+
+  function setStatus(id, message, type) {
+    const el = document.getElementById(id);
+    el.textContent = message;
+    el.className = type === 'error' ? 'status error' : 'status success';
+    el.style.display = 'block';
+  }
+
+  function showStatus(message, type) {
+    const el = document.getElementById('status');
+    el.textContent = message;
+    el.className = type === 'error' ? 'status error' : 'status success';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+  }
+
+  async function apiFetch(method, path, body = null) {
+    const token = getToken();
+    const headers = { 'Authorization': `Bearer ${token}` };
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : null });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data)}`);
+    return data;
+  }
+
+  if (tokenFromHash) {
+    showSignedInView(emailFromHash || 'user', tokenFromHash);
+  } else {
+    const storedToken = sessionStorage.getItem('storyspark_id_token');
+    const storedEmail = sessionStorage.getItem('storyspark_user_email');
+    if (storedToken) {
+      showSignedInView(storedEmail || 'user', storedToken);
+    } else {
+      // No token — allow dev mode without Firebase
+      const devToken = 'dev-token';
+      document.getElementById('apiTokenAuto').value = devToken;
+      showSignedInView('dev@localhost', devToken);
+      showStatus('Dev mode: using fake token. Set DEV_MODE=1 on the backend.', 'success');
+    }
+  }
+
+  document.getElementById('refreshTokenBtn').onclick = async () => {
+    showStatus('Dev mode: token is a fixed fake value.', 'success');
+  };
+
+  document.getElementById('signoutDashboardBtn').onclick = () => {
+    showStatus('Signed out (dev mode)', 'success');
+    document.getElementById('apiTokenAuto').value = '';
+    document.getElementById('authBadge').textContent = 'Not signed in';
+    document.getElementById('userGreeting').textContent = '';
+  };
+
+  async function listBooks() {
+    const listEl = document.getElementById('bookList');
+    listEl.innerHTML = '<p>Loading...</p>';
+    try {
+      const books = await apiFetch('GET', '/books');
+      renderBooks(books);
+    } catch (e) {
+      listEl.innerHTML = '<p style="color:var(--danger)">Error: ' + escapeHtml(e.message) + '</p>';
+      showStatus('Failed to list books: ' + e.message, 'error');
+    }
+  }
+
+  function renderBooks(books) {
+    const listEl = document.getElementById('bookList');
+    if (!books || books.length === 0) {
+      listEl.innerHTML = '<p class="empty">No books found.</p>';
+      return;
+    }
+    listEl.innerHTML = books.map(book => {
+      const lastRead = book.last_read ? new Date(book.last_read).toLocaleString() : '—';
+      const createdAt = book.created_at ? new Date(book.created_at).toLocaleString() : '—';
+      return `
+        <div class="book-card">
+          <h3>${escapeHtml(book.title)}</h3>
+          <p><strong>ISBN:</strong> ${escapeHtml(book.isbn.isbn)}</p>
+          <p><strong>Author(s):</strong> ${(book.authors || []).join(', ')}</p>
+          <p><strong>Owner:</strong> ${escapeHtml(book.owner)}</p>
+          <p><strong>Last read:</strong> ${lastRead}</p>
+          <p><strong>Created:</strong> ${createdAt}</p>
+          <div class="book-actions">
+            <button class="small-btn btn-secondary" onclick="markReadBook('${escapeAttr(book.isbn.isbn)}')">Mark Read</button>
+            <button class="small-btn btn-danger" onclick="removeBookFromList('${escapeAttr(book.isbn.isbn)}')">Remove</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function escapeAttr(text) {
+    return String(text).replace(/'/g, "&#39;");
+  }
+
+  document.getElementById('listBooksBtn').onclick = listBooks;
+
+  async function addBook() {
+    const input = document.getElementById('addIsbns');
+    const isbns = input.value.split(',').map(s => s.trim()).filter(Boolean);
+    if (isbns.length === 0) { showStatus('Please enter at least one ISBN', 'error'); return; }
+    const btn = document.getElementById('addBookBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('POST', '/books', { owner: '', isbns: isbns.map(i => ({ isbn: i })) });
+      showStatus('Book(s) added successfully', 'success');
+      input.value = '';
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to add book: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('addBookBtn').onclick = addBook;
+
+  async function removeBookFromList(isbn) {
+    if (!confirm(`Remove book with ISBN ${isbn}?`)) return;
+    const btn = document.getElementById('removeBookBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('DELETE', `/books/${encodeURIComponent(isbn)}`);
+      showStatus('Book removed', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to remove book: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('removeBookBtn').onclick = () => {
+    const isbn = document.getElementById('removeIsbn').value.trim();
+    if (!isbn) { showStatus('Please enter an ISBN', 'error'); return; }
+    removeBookFromList(isbn);
+  };
+
+  async function markReadBook(isbn) {
+    const btn = document.getElementById('markReadBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('PATCH', `/books/${encodeURIComponent(isbn)}/mark_read`);
+      showStatus('Marked as read', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to mark read: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('markReadBtn').onclick = () => {
+    const isbn = document.getElementById('markIsbn').value.trim();
+    if (!isbn) { showStatus('Please enter an ISBN', 'error'); return; }
+    markReadBook(isbn);
+  };
+
+  async function getRecommendation() {
+    const text = document.getElementById('recText').value.trim();
+    const limit = document.getElementById('recLimit').value;
+    if (!text) { showStatus('Please enter search text', 'error'); return; }
+    const listEl = document.getElementById('recList');
+    listEl.innerHTML = '<p>Loading...</p>';
+    try {
+      const recs = await apiFetch('GET', `/books/recommendation?text=${encodeURIComponent(text)}&limit=${limit}`);
+      renderRecommendations(recs);
+    } catch (e) {
+      listEl.innerHTML = '<p style="color:var(--danger)">Error: ' + escapeHtml(e.message) + '</p>';
+      showStatus('Failed to get recommendation: ' + e.message, 'error');
+    }
+  }
+
+  function renderRecommendations(recs) {
+    const listEl = document.getElementById('recList');
+    if (!recs || recs.length === 0) {
+      listEl.innerHTML = '<p class="empty">No recommendations found.</p>';
+      return;
+    }
+    listEl.innerHTML = recs.map(book => {
+      const sim = book.cosine_simularity !== undefined ? book.cosine_simularity.toFixed(3) : '—';
+      return `
+        <div class="book-card">
+          <h3>${escapeHtml(book.title)}</h3>
+          <p><strong>ISBN:</strong> ${escapeHtml(book.isbn.isbn)}</p>
+          <p><strong>Author(s):</strong> ${(book.authors || []).join(', ')}</p>
+          <p><strong>Relevance:</strong> ${escapeHtml(book.relevant_text)}</p>
+          <p><strong>Similarity:</strong> ${sim}</p>
+          <p><strong>Owner:</strong> ${escapeHtml(book.owner)}</p>
+        </div>
+      `;
+    }).join('');
+  }
+  document.getElementById('getRecBtn').onclick = getRecommendation;
+
+  async function resetDatabase() {
+    if (!confirm('This will clear all books and seed sample data. Continue?')) return;
+    const btn = document.getElementById('resetBtn');
+    btn.disabled = true;
+    try {
+      await apiFetch('POST', '/reset');
+      showStatus('Database cleared and seeded', 'success');
+      listBooks();
+    } catch (e) {
+      showStatus('Failed to reset database: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById('resetBtn').onclick = resetDatabase;
+
+  // Auto-load books on page load
+  listBooks();
+</script>
+
+</body>
+</html>
