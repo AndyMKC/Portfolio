@@ -11,19 +11,11 @@ provider "rediscloud" {
   secret_key = var.rediscloud_api_secret
 }
 
-# Data source to find the free Essentials plan
-# Uses size + cloud_provider + region to find the free tier plan (30MB)
-data "rediscloud_essentials_plan" "free_plan" {
-  cloud_provider        = var.cloud_provider
-  region                = var.region
-  size                  = var.free_plan_size_mb
-  size_measurement_unit = "MB"
-}
-
-# Create an Essentials subscription using the free plan
+# Create an Essentials subscription using the free tier plan (30MB)
+# Plan ID 1 corresponds to the Redis Cloud Essentials free tier plan.
 resource "rediscloud_essentials_subscription" "storyspark_redis" {
   name    = var.database_name
-  plan_id = data.rediscloud_essentials_plan.free_plan.id
+  plan_id = 1
 }
 
 # Create a database within the Essentials subscription
