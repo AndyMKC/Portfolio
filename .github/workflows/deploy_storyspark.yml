@@ -461,12 +461,6 @@ jobs:
         echo "TF_VAR_rediscloud_api_key=$(printf '%s' "${REDIS_API_KEY}" | tr -d '\r\n' | sed -e 's/[[:space:]]*$//')" >> "$GITHUB_ENV"
         echo "TF_VAR_rediscloud_api_secret=$(printf '%s' "${REDIS_API_SECRET}" | tr -d '\r\n' | sed -e 's/[[:space:]]*$//')" >> "$GITHUB_ENV"
 
-    - name: Remove Redis Cloud resources from state
-      working-directory: ${{ github.workspace }}/${{ env.TF_GOOGLE_DIR }}
-      run: |
-        terraform state rm 'module.redis.rediscloud_essentials_subscription.storyspark_redis' 2>/dev/null || true
-        terraform state rm 'module.redis.rediscloud_essentials_database.storyspark_redis_db' 2>/dev/null || true
-
     - name: Terraform Plan
       id: plan
       working-directory: ${{ github.workspace }}/${{ env.TF_GOOGLE_DIR }}
