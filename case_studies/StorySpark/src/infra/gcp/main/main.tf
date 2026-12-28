@@ -373,6 +373,28 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         name  = "ENV"
         value = local.env_suffix
       }
+
+      # Redis connection env vars for distributed rate limiting
+      env {
+        name  = "REDIS_HOST"
+        value = module.redis.database_host
+      }
+      env {
+        name  = "REDIS_PORT"
+        value = module.redis.database_port
+      }
+      env {
+        name  = "REDIS_PASSWORD"
+        value = module.redis.database_password
+      }
+      env {
+        name  = "REDIS_USERNAME"
+        value = "default"
+      }
+       env {
+         name  = "REDIS_SSL"
+         value = "false"
+       }
     }
     volumes {
       name = var.model_export_bucket_volume_name
@@ -389,10 +411,33 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
     percent = 100
   }
 
-  # Ensure the service is created after the IAM binding
+  # Ensure the service is created after the IAM binding and Redis database
   depends_on = [
     google_storage_bucket_iam_member.cloudrun_bucket_viewer,
+    module.redis
   ]
+}
+
+
+# ─── Redis Cloud Configuration (delegated to redis/ module) ───
+
+# Call the redis module to provision Redis Cloud free tier
+module "redis" {
+  source = "../../redis"
+
+  database_name         = var.redis_database_name
+  cloud_provider        = var.redis_cloud_provider
+  region                = var.redis_region
+  free_plan_size_mb     = var.redis_free_plan_size_mb
+  rediscloud_api_key    = var.rediscloud_api_key
+  rediscloud_api_secret = var.rediscloud_api_secret
+}
+
+# Reference the Redis database outputs for Cloud Run env vars
+locals {
+  redis_host     = module.redis.database_host
+  redis_port     = module.redis.database_port
+  redis_password = module.redis.database_password
 }
 
 
