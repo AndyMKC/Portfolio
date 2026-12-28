@@ -18,12 +18,6 @@ terraform {
       version = "~> 7.13.0"
     }
 
-    # Required for redis module
-    rediscloud = {
-      source  = "RedisLabs/rediscloud"
-      version = "~> 1.0"
-    }
-
     # Required for null_resource local-exec provisioner
     null = {
       source  = "hashicorp/null"
