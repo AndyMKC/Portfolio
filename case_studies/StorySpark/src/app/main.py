@@ -99,11 +99,6 @@ def create_app() -> FastAPI:
         with open("app/static/dashboard.html", "r") as f:
             return HTMLResponse(content=f.read())
 
-    @app.get("/debug", response_class=HTMLResponse, include_in_schema=False)
-    async def debug_page():
-        with open("app/static/debug.html", "r") as f:
-            return HTMLResponse(content=f.read())
-
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
         rate_limiter = request.app.state.rate_limiter
@@ -214,11 +209,6 @@ def create_app() -> FastAPI:
         return schema
 
     app.openapi = _custom_openapi
-
-    @app.get("/favicon.ico", include_in_schema=False)
-    async def favicon():
-        from fastapi.responses import Response
-        return Response(status_code=204)
 
     return app
 

@@ -1,19 +1,15 @@
 import logging
-import os
-
 from fastapi import APIRouter, Depends
 from datetime import datetime, timezone
 from google.cloud import bigquery
 import json
 
-from app.models import AddBookRequest, Book, CleanedISBN
+from app.models import AddBookRequest
 from app.books.helpers.bigquery_client_helper import get_bigquery_client, BigQueryClientHelper
 from app.books.helpers.embeddings_generator import EmbeddingsGenerator
 from app.books.helpers.book_metadata.openlibrary import OpenLibraryProvider
 from app.books.helpers.book_metadata.provider_factory import get_providers
 from app.auth import get_current_user
-from app.books.get_all_books import _set_mock_books, _mock_books_for_user, _is_dev_mode
-from datetime import datetime, timezone
 
 router = APIRouter()
 logger = logging.getLogger("app-log")
@@ -27,39 +23,12 @@ def create_source_table_id(owner: str, isbn: str) -> str:
 async def add_book(
     add_book_request: AddBookRequest,
     current_user: dict = Depends(get_current_user)
-):
+    ):
     """
     Inserts data into both tables atomically within a single BigQuery transaction.
     The owner is always taken from the authenticated user - the ``owner`` field
     on the request body is ignored for security.
     """
-    owner = current_user["email"]
-
-    # DEV_MODE: add books to in-memory mock store
-    if _is_dev_mode():
-        logger.info(f"DEV_MODE: AddBook for user: {owner}")
-        existing = _mock_books_for_user(owner)
-        existing_isbns = {b.isbn.isbn for b in existing}
-        new_books = []
-        utc_now = datetime.now(timezone.utc)
-        for cleaned_isbn in add_book_request.isbns:
-            isbn = cleaned_isbn.isbn
-            if isbn in existing_isbns:
-                continue
-            new_books.append(
-                Book(
-                    id=str(len(existing) + len(new_books) + 1),
-                    owner=owner,
-                    isbn=CleanedISBN(isbn=isbn),
-                    title=f"Mock Book {isbn}",
-                    authors=["Mock Author"],
-                    last_read=None,
-                    created_at=utc_now.isoformat(),
-                )
-            )
-        _set_mock_books(owner, existing + new_books)
-        return
-
     # Use authenticated user's email instead of request owner
     owner = current_user["email"]
 
