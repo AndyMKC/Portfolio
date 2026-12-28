@@ -16,16 +16,12 @@ endpoint modules automatically flows to GCP — no direct use of the
 cloud-logging client is needed.
 """
 
-import os
-
 import logging
 
 from google.oauth2 import id_token
 from google.auth.transport import requests
 from fastapi import Depends, Request, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-
-print("*************************DEV_MODE=", os.environ.get("DEV_MODE"))
 
 # Module-level logger — flows to GCP Cloud Logging via setup_cloud_logging().
 logger = logging.getLogger("app-log")
@@ -35,7 +31,7 @@ logger = logging.getLogger("app-log")
 # document for every endpoint that uses ``Depends(get_current_user)``,
 # which makes Swagger UI show lock icons on protected routes and an
 # "Authorize" button for pasting the token.
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer()
 
 
 async def get_current_user(
@@ -43,13 +39,6 @@ async def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> dict:
     """Validates Google ID token (Bearer) and returns user information."""
-
-    # DEV_MODE: bypass auth with a fake user for local development
-    if os.environ.get("DEV_MODE", "").lower() in ("1", "true", "yes"):
-        fake_email = os.environ.get("DEV_USER_EMAIL", "dev@localhost")
-        request.state.current_user_email = fake_email
-        logger.info(f"DEV_MODE: authenticated as {fake_email}")
-        return {"email": fake_email, "idinfo": {"email": fake_email, "sub": "dev-user"}}
 
     if credentials is None:
         raise HTTPException(
