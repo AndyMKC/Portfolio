@@ -374,32 +374,11 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         value = local.env_suffix
       }
 
-      # Redis connection env vars for distributed rate limiting
+      # Redis (Upstash) connection for distributed rate limiting
       env {
-        name  = "REDIS_HOST"
-        value = module.redis.database_host
+        name  = "REDIS_URL"
+        value = var.redis_url
       }
-      env {
-        name  = "REDIS_PORT"
-        value = module.redis.database_port
-      }
-      env {
-        name  = "REDIS_PASSWORD"
-        value = module.redis.database_password
-      }
-       env {
-         name  = "REDIS_USERNAME"
-         value = "default"
-       }
-       # NOTE: REDIS_SSL is intentionally false. Redis Cloud Essentials free tier
-       # does not support TLS, so the connection is cleartext. This is a known
-       # issue accepted for demonstration purposes only to stay on the
-       # perpetually free plan. Password and rate-limit state traverse the
-       # network unencrypted.
-       env {
-         name  = "REDIS_SSL"
-         value = "false"
-       }
     }
     volumes {
       name = var.model_export_bucket_volume_name
@@ -416,33 +395,10 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
     percent = 100
   }
 
-  # Ensure the service is created after the IAM binding and Redis database
+  # Ensure the service is created after the IAM binding
   depends_on = [
-    google_storage_bucket_iam_member.cloudrun_bucket_viewer,
-    module.redis
+    google_storage_bucket_iam_member.cloudrun_bucket_viewer
   ]
-}
-
-
-# ─── Redis Cloud Configuration (delegated to redis/ module) ───
-
-# Call the redis module to provision Redis Cloud free tier
-module "redis" {
-  source = "../../redis"
-
-  database_name         = var.redis_database_name
-  cloud_provider        = var.redis_cloud_provider
-  region                = var.redis_region
-  free_plan_size_mb     = var.redis_free_plan_size_mb
-  rediscloud_api_key    = var.rediscloud_api_key
-  rediscloud_api_secret = var.rediscloud_api_secret
-}
-
-# Reference the Redis database outputs for Cloud Run env vars
-locals {
-  redis_host     = module.redis.database_host
-  redis_port     = module.redis.database_port
-  redis_password = module.redis.database_password
 }
 
 
