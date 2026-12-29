@@ -387,10 +387,15 @@ resource "google_cloud_run_v2_service" "storyspark_service" {
         name  = "REDIS_PASSWORD"
         value = module.redis.database_password
       }
-      env {
-        name  = "REDIS_USERNAME"
-        value = "default"
-      }
+       env {
+         name  = "REDIS_USERNAME"
+         value = "default"
+       }
+       # NOTE: REDIS_SSL is intentionally false. Redis Cloud Essentials free tier
+       # does not support TLS, so the connection is cleartext. This is a known
+       # issue accepted for demonstration purposes only to stay on the
+       # perpetually free plan. Password and rate-limit state traverse the
+       # network unencrypted.
        env {
          name  = "REDIS_SSL"
          value = "false"
