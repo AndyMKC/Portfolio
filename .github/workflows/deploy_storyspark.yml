@@ -31,12 +31,6 @@ env:
   GCP_ZONE: ${{ vars.STORYSPARK_GCP_ZONE }}
   GCP_TF_STATE_BUCKET: ${{ vars.STORYSPARK_GCP_TF_STATE_BUCKET }}
 
-  # --- Redis Config Environment Variables (passed via -var flags) ---
-  REDIS_DATABASE_NAME: ${{ vars.REDIS_DATABASE_NAME }}
-  REDIS_CLOUD_PROVIDER: ${{ vars.REDIS_CLOUD_PROVIDER }}
-  REDIS_REGION: ${{ vars.REDIS_REGION }}
-  REDIS_PLAN_SIZE_MB: ${{ vars.REDIS_PLAN_SIZE_MB }}
-
   # --- GitHub Secret (used via 'secrets.') ---
   # This variable holds the JSON content of the service account key for GCP
   GCP_TERRAFORM_SA_KEY_JSON: ${{ secrets.STORYSPARK_GCP_TERRAFORM_SA_KEY }}
@@ -448,18 +442,15 @@ jobs:
       run: |
         terraform providers
 
-    - name: Export Redis Cloud credentials
+    - name: Export Upstash Redis URL
       env:
-        REDIS_API_KEY: ${{ secrets.REDIS_API_ACCOUNT_KEY }}
-        REDIS_API_SECRET: ${{ secrets.REDIS_API_SECRET }}
+        UPSTASH_REDIS_URL: ${{ secrets.UPSTASH_REDIS_URL }}
       run: |
-        if [ -z "${REDIS_API_KEY}" ] || [ -z "${REDIS_API_SECRET}" ]; then
-          echo "::error::Redis Cloud credentials are empty. Set repository secrets REDIS_API_ACCOUNT_KEY and REDIS_API_SECRET."
+        if [ -z "${UPSTASH_REDIS_URL}" ]; then
+          echo "::error::Upstash Redis URL is empty. Set repository secret UPSTASH_REDIS_URL."
           exit 1
         fi
-        # Strip stray CR/LF/trailing whitespace that can corrupt credential values.
-        echo "TF_VAR_rediscloud_api_key=$(printf '%s' "${REDIS_API_KEY}" | tr -d '\r\n' | sed -e 's/[[:space:]]*$//')" >> "$GITHUB_ENV"
-        echo "TF_VAR_rediscloud_api_secret=$(printf '%s' "${REDIS_API_SECRET}" | tr -d '\r\n' | sed -e 's/[[:space:]]*$//')" >> "$GITHUB_ENV"
+        echo "TF_VAR_redis_url=$(printf '%s' "${UPSTASH_REDIS_URL}" | tr -d '\r\n' | sed -e 's/[[:space:]]*$//')" >> "$GITHUB_ENV"
 
     - name: Terraform Plan
       id: plan
@@ -479,10 +470,7 @@ jobs:
           -var="artifact_docker_images_repo_id=${{ env.ARTIFACT_DOCKER_REPO }}" \
           -var="model_export_bucket=${{ vars.STORYSPARK_GCP_MODELS_BUCKET}}" \
           -var="model_export_bucket_volume_name=${{ vars.STORYSPARK_GCP_MODEL_EXPORT_BUCKET_VOLUME_NAME }}" \
-          -var="redis_database_name=${{ vars.REDIS_DATABASE_NAME }}" \
-          -var="redis_cloud_provider=${{ vars.REDIS_CLOUD_PROVIDER }}" \
-          -var="redis_region=${{ vars.REDIS_REGION }}" \
-          -var="redis_free_plan_size_mb=${{ vars.REDIS_PLAN_SIZE_MB }}" \
+          -var="redis_url=${{ secrets.UPSTASH_REDIS_URL }}" \
           -lock-timeout=5m \
           -out=tfplan
 

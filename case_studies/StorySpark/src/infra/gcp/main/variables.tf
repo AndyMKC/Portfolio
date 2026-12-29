@@ -102,44 +102,11 @@ variable "model_export_bucket_volume_name" {
   description = "Folder name that we use to denote this volume mount"
 }
 
-# ── Redis Cloud Variables (passed to redis module) ────────────
-
-variable "redis_database_name" {
-  description = "Name of the Redis database"
-  type        = string
-  default     = "storyspark-redis"
-}
-
-variable "redis_cloud_provider" {
-  description = "Cloud provider for Redis (AWS, GCP, AZURE)"
-  type        = string
-  default     = "GCP"
-  validation {
-    condition     = contains(["AWS", "GCP", "AZURE"], var.redis_cloud_provider)
-    error_message = "redis_cloud_provider must be one of: AWS, GCP, AZURE"
-  }
-}
-
-variable "redis_region" {
-  description = "Region for Redis deployment (must support free tier for selected provider)"
-  type        = string
-  default     = "us-west1"
-}
-
-variable "redis_free_plan_size_mb" {
-  description = "Free plan size in MB (Redis Cloud free tier is 30MB)"
-  type        = number
-  default     = 30
-}
-
-variable "rediscloud_api_key" {
-  description = "Redis Cloud API Key (public key). Set via TF_VAR_rediscloud_api_key env var or CI/CD -var flag."
-  type        = string
-  sensitive   = true
-}
-
-variable "rediscloud_api_secret" {
-  description = "Redis Cloud API Secret (private key). Set via TF_VAR_rediscloud_api_secret env var or CI/CD -var flag."
+# ── Redis (Upstash) Connection ────────────────────────────────
+# Upstash Redis connection URL (rediss://...). Set via TF_VAR_redis_url
+# in CI from the UPSTASH_REDIS_URL secret, or manually for local apply.
+variable "redis_url" {
+  description = "Upstash Redis connection URL (rediss://user:pass@host:port)."
   type        = string
   sensitive   = true
 }
