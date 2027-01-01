@@ -83,6 +83,18 @@
   let filterActive = false;
 
   function getToken() {
+    // Read token from URL fragment (#token=...) or sessionStorage (set by /login)
+    const hash = window.location.hash.substring(1);
+    const params = new URLSearchParams(hash);
+    let token = params.get('token');
+    if (token) {
+      sessionStorage.setItem('storyspark_id_token', token);
+      // Clean up fragment from URL
+      history.replaceState(null, '', window.location.pathname);
+      return token;
+    }
+    const stored = sessionStorage.getItem('storyspark_id_token');
+    if (stored) return stored;
     return 'dev-token';
   }
 
