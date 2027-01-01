@@ -40,7 +40,9 @@
   .book-meta { text-align: right; font-size: 0.8em; }
   .book-meta .read-date { color: var(--success); }
   .book-meta .ago { color: var(--muted); }
-  .book-meta .unread { color: var(--muted); font-style: italic; }
+  .book-meta .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .book-info .fetching { color: var(--muted); font-style: italic; font-size: 0.82em; }
   .rel-badge { display: inline-block; background: #2a3a5a; color: #a0c4ff; padding: 0.1rem 0.4rem; border-radius: 4px; font-size: 0.72em; margin-left: 0.5rem; }
   .empty { color: var(--muted); font-style: italic; text-align: center; padding: 2rem; }
   #status { margin-top: 1rem; padding: 0.75rem; border-radius: 6px; font-size: 0.9em; display: none; }
@@ -187,15 +189,15 @@
       return `
         <div class="book-row">
           <div class="book-actions">
-            <button onclick="markReadBook('${escapeHtml(isbn)}')" class="mark-read">Mark Read</button>
-            <button onclick="removeBook('${escapeHtml(isbn)}')" class="remove">Remove</button>
+            ${book._loading ? '' : `<button onclick="markReadBook('${escapeHtml(isbn)}')" class="mark-read">Mark Read</button>
+            <button onclick="removeBook('${escapeHtml(isbn)}')" class="remove">Remove</button>`}
           </div>
           <div class="book-info">
-            <h3>${escapeHtml(book.title)} ${relBadge}</h3>
-            <p>${escapeHtml((book.authors || []).join(', '))}</p>
+            <h3>${escapeHtml(book.title || isbn)} ${relBadge}</h3>
+            <p>${book._loading ? '<span class="fetching">Fetching info...</span>' : escapeHtml((book.authors || []).join(', '))}</p>
           </div>
           <div class="book-meta">
-            ${isRead ? `<div class="read-date">${lastReadStr}</div><div class="ago">${ago}</div>` : '<div class="unread">unread</div>'}
+            ${book._loading ? '<span class="spinner"></span>' : (isRead ? `<div class="read-date">${lastReadStr}</div><div class="ago">${ago}</div>` : '<div class="unread">unread</div>')}
           </div>
         </div>
       `;
@@ -218,12 +220,38 @@
     const input = document.getElementById('addIsbn');
     const isbn = input.value.trim();
     if (!isbn) { showStatus('Please enter an ISBN', 'error'); return; }
+
+    // Check if already added for this user
+    const existing = allBooks.find(b => isbnStr(b) === isbn);
+    if (existing) {
+      showStatus('Book already in your inventory', 'error');
+      input.value = '';
+      return;
+    }
+
+    // Immediately show placeholder with spinner, clear input
+    const placeholder = {
+      id: 'pending-' + isbn,
+      owner: '',
+      isbn: { isbn: isbn },
+      title: isbn,
+      authors: [],
+      last_read: null,
+      created_at: new Date().toISOString(),
+      _loading: true
+    };
+    allBooks.push(placeholder);
+    renderBooks();
+    input.value = '';
+
     try {
       await apiFetch('POST', '/books', { owner: '', isbns: [{ isbn: isbn }] });
       showStatus('Book added', 'success');
-      input.value = '';
       await listBooks();
     } catch (e) {
+      // Remove placeholder on error
+      allBooks = allBooks.filter(b => b.id !== placeholder.id);
+      renderBooks();
       showStatus('Failed: ' + e.message, 'error');
     }
   }
