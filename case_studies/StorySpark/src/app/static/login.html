@@ -142,6 +142,17 @@
         });
 
         // Auth state observer — if user already has a Firebase session, get token and redirect to dashboard
+        function isTokenExpired(token) {
+            try {
+                const parts = token.split('.');
+                if (parts.length !== 3) return true;
+                const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+                return payload.exp && payload.exp * 1000 < Date.now();
+            } catch {
+                return true;
+            }
+        }
+
         auth.onAuthStateChanged(async (user) => {
             console.log('Auth state changed: user=', user ? user.email : 'null');
             if (user) {
@@ -151,6 +162,14 @@
                     // server's verify_oauth2_token() rejects).
                     const storedToken = sessionStorage.getItem('storyspark_id_token');
                     const storedEmail = sessionStorage.getItem('storyspark_user_email');
+
+                    if (storedToken && isTokenExpired(storedToken)) {
+                        console.log('Stored token expired; clearing and requiring re-sign-in');
+                        sessionStorage.removeItem('storyspark_id_token');
+                        sessionStorage.removeItem('storyspark_user_email');
+                        return; // don't redirect — let user sign in again
+                    }
+
                     let token = storedToken || null;
 
                     if (!token) {
