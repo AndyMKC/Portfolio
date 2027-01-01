@@ -19,7 +19,8 @@
   * { box-sizing: border-box; }
   body { font-family: system-ui, -apple-system, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: var(--fg); background: var(--bg); }
   h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
-  .subtitle { color: var(--muted); font-size: 0.9em; margin-bottom: 1.5rem; }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+  .user-info { color: var(--muted); font-size: 0.85em; }
   .rec-bar { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
   .rec-bar input { flex: 1; padding: 0.6rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--fg); font-size: 1rem; }
   .rec-bar button { padding: 0.6rem 1.2rem; border: none; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
@@ -58,7 +59,10 @@
 <body>
 
 <h1>StorySpark</h1>
-<p class="subtitle">Your book inventory</p>
+<div class="header">
+  <p class="subtitle" style="margin:0;">Your book inventory</p>
+  <span class="user-info" id="userEmail"></span>
+</div>
 
 <div class="rec-bar">
   <input type="text" id="recText" placeholder="Search to get recommendations...">
@@ -84,6 +88,23 @@
   let recMap = new Map();
   let filterActive = false;
 
+  function isTokenExpired(token) {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) return true;
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return payload.exp && payload.exp * 1000 < Date.now();
+    } catch {
+      return true;
+    }
+  }
+
+  function redirectToLogin() {
+    sessionStorage.removeItem('storyspark_id_token');
+    sessionStorage.removeItem('storyspark_user_email');
+    window.location.href = '/login';
+  }
+
   function getToken() {
     // Read token from URL fragment (#token=...) or sessionStorage (set by /login)
     const hash = window.location.hash.substring(1);
@@ -91,23 +112,34 @@
     let token = params.get('token');
     if (token) {
       sessionStorage.setItem('storyspark_id_token', token);
+      const email = params.get('email');
+      if (email) sessionStorage.setItem('storyspark_user_email', email);
       // Clean up fragment from URL
       history.replaceState(null, '', window.location.pathname);
-      return token;
+    } else {
+      token = sessionStorage.getItem('storyspark_id_token');
     }
-    const stored = sessionStorage.getItem('storyspark_id_token');
-    if (stored) return stored;
-    return 'dev-token';
+    if (!token || token === 'dev-token') return token || 'dev-token';
+    if (isTokenExpired(token)) {
+      redirectToLogin();
+      return null;
+    }
+    return token;
   }
 
   async function apiFetch(method, path, body = null) {
     const token = getToken();
+    if (!token) return;
     const headers = { 'Authorization': `Bearer ${token}` };
     if (body) headers['Content-Type'] = 'application/json';
     const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : null });
     const text = await res.text();
     let data;
     try { data = JSON.parse(text); } catch { data = text; }
+    if (res.status === 401) {
+      redirectToLogin();
+      throw new Error('Session expired. Redirecting to login...');
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(data)}`);
     return data;
   }
@@ -316,6 +348,10 @@
   document.getElementById('addBookBtn').onclick = addBook;
 
   // Auto-load on page load
+  getToken(); // process any URL fragment token/email
+  const emailEl2 = document.getElementById('userEmail');
+  const storedEmail2 = sessionStorage.getItem('storyspark_user_email');
+  if (storedEmail2) emailEl2.textContent = storedEmail2;
   listBooks();
 </script>
 
