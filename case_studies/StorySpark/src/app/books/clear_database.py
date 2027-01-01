@@ -3,6 +3,7 @@ import os
 
 from fastapi import APIRouter, Depends
 from app.auth import get_current_user
+from app.books.helpers.bigquery_client_helper import get_bigquery_client
 from app.books.get_all_books import _set_mock_books, _is_dev_mode
 
 router = APIRouter()

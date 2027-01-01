@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from app.models import CleanedISBN, isbn_from_path
 from app.auth import get_current_user
+from app.books.helpers.bigquery_client_helper import get_bigquery_client
 from app.books.get_all_books import _set_mock_books, _mock_books_for_user, _is_dev_mode
 
 router = APIRouter()
