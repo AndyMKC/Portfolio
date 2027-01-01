@@ -21,3 +21,6 @@ models/
 *.tfplan
 crash.log
 crash.*.log
+
+# Local-only files not tracked
+TODO.md
