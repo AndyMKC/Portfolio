@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 
@@ -101,12 +102,18 @@ async def add_book(
     embeddings_table_id = f"{bigquery_client_helper.project_id}.{bigquery_client_helper.dataset_id}.{bigquery_client_helper.embeddings_table_id}"
 
     # Construct the objects needed to add to the source table
-    source_table_data = []
-    for isbn, metadata in final_metadatas.items():
-        # TODO:  Not every book has a title and author (978-1-78557-934-9 "10 Little Snowmen".  Figure out some strategy to handle this.  That one coincidentally has no embeddings generatable)
-        title, authors = OpenLibraryProvider.get_title_and_authors(isbn)
+    # Fetch titles/authors in parallel for all ISBNs
+    title_author_tasks = [
+        OpenLibraryProvider.get_title_and_authors_async(isbn)
+        for isbn in final_metadatas
+    ]
+    title_author_results = await asyncio.gather(*title_author_tasks)
 
+    source_table_data = []
+    for isbn, (title, authors) in zip(final_metadatas, title_author_results):
+        # TODO:  Not every book has a title and author (978-1-78557-934-9 "10 Little Snowmen".  Figure out some strategy to handle this.  That one coincidentally has no embeddings generatable)
         # One last metadata add - the title.  This one bypasses all filters imposed by the providers
+        metadata = final_metadatas[isbn]
         metadata.append(title.lower().strip())
         metadata = list(set(metadata))
 
