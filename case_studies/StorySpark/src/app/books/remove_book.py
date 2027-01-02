@@ -1,5 +1,7 @@
 import logging
 import os
+
+from google.cloud import bigquery
 from fastapi import APIRouter, Depends
 from app.models import CleanedISBN, isbn_from_path
 from app.auth import get_current_user

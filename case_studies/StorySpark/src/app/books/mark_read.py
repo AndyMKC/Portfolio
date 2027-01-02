@@ -1,6 +1,8 @@
 import logging
 import os
 from datetime import datetime, timezone
+
+from google.cloud import bigquery
 from fastapi import APIRouter, Depends
 from app.models import CleanedISBN, isbn_from_path
 from app.auth import get_current_user
